@@ -1,0 +1,54 @@
+import { test, expect } from "@playwright/test";
+test("map, stage, hints and touch layout", async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("./");
+  const btn = (s: string) => page.getByRole("button", { name: s, exact: true });
+  const shot = async (name: string) => {
+    await page
+      .locator("img")
+      .evaluateAll((images) => Promise.all(images.map((i) => i.decode())));
+    await page.screenshot({ path: info.outputPath(name + ".png") });
+  };
+  await btn("开始冒险").waitFor();
+  await shot("map");
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await shot("portrait");
+  await btn("彩虹矿山").tap();
+  await shot("area");
+  await btn("关闭").tap();
+  await btn("开始冒险").tap();
+  await shot("rail-p");
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await shot("rail");
+  await btn("爸爸对讲机").tap();
+  await shot("hint");
+  await btn("我来试试").tap();
+  await btn("车票 +20").tap();
+  await btn("车票 +7").tap();
+  await btn("发车").tap();
+  await btn("下一题").waitFor();
+  await shot("won");
+  await btn("再找一种").tap();
+  await btn("车票 +30").tap();
+  await btn("车票 −3").tap();
+  await btn("发车").tap();
+  await btn("下一题").tap();
+  await btn("返回地图").tap();
+  await btn("恐龙图鉴").tap();
+  await shot("dex");
+  await btn("关闭").tap();
+  await btn("恐龙孵化谷").tap();
+  await page.locator(".stops button").first().tap();
+  await shot("numeric");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shot("small");
+  await btn("返回地图").tap();
+  await shot("small-map");
+  await page.setViewportSize({ width: 1440, height: 860 });
+  await shot("large");
+  await btn("瀑布峡谷").tap();
+  await page.locator(".stops button").first().tap();
+  await shot("bridge");
+  expect(errors).toEqual([]);
+});

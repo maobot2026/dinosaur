@@ -1,0 +1,572 @@
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import {
+  ArrowRight,
+  ChevronRight,
+  Check,
+  LockKeyhole,
+  Settings,
+  Star,
+  X,
+  Repeat2,
+  Play,
+  Volume2,
+} from "lucide-react";
+import { art, dinos, regions, relics, titleOf, zoneOf } from "./catalog";
+import {
+  bonusOpen,
+  collection,
+  completed,
+  nextLevel,
+  stats,
+  type Journal,
+} from "./journal";
+import { read, silence, sound } from "./sound";
+
+export function Effects({ where }: { where: string }) {
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const controller = new AbortController();
+    void import("./effects")
+      .then((mod) => {
+        if (host.current && !controller.signal.aborted)
+          return mod.createEffects(host.current, controller.signal);
+      })
+      .catch(() => {
+        /* Scenes and touch controls are independent of GPU effects. */
+      });
+    return () => controller.abort();
+  }, []);
+  return <div className="effects" data-where={where} aria-hidden ref={host} />;
+}
+export function Buddy({ id, joy = false }: { id: number; joy?: boolean }) {
+  if (id !== 0)
+    return (
+      <img
+        data-dino={id}
+        className={joy ? "dino happy" : "dino"}
+        src={art("dino" + id)}
+        alt={dinos[id][0]}
+      />
+    );
+  return (
+    <span
+      className={"poses " + (joy ? "happy" : "")}
+      role="img"
+      aria-label="小橙"
+    >
+      {[0, 1, 2, 3].map((i) => (
+        <img key={i} src={art("pose" + i)} alt="" />
+      ))}
+    </span>
+  );
+}
+export function Pop({
+  close,
+  children,
+  title,
+  className = "",
+}: {
+  close: () => void;
+  children: ReactNode;
+  title: string;
+  className?: string;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = ref.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  return (
+    <dialog
+      aria-label={title}
+      ref={ref}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) close();
+      }}
+      className={className}
+    >
+      <div className="paper">
+        <button className="round close" aria-label="关闭" onClick={close}>
+          <X />
+        </button>
+        <h2>{title}</h2>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+export type Panel = number | "dex" | "settings" | "report" | "prizes" | null;
+type Props = {
+  save: Journal;
+  open: (p: Panel) => void;
+  enter: (level: number) => void;
+};
+export function MapScreen({ save, open, enter }: Props) {
+  const level = nextLevel(save);
+  const current = zoneOf(level);
+  const stars =
+    completed(save) * 3 +
+    Object.entries(save.runs).reduce(
+      (n, [l, r]) =>
+        n +
+        (Number(l) < 20 && !save.done.includes(+l)
+          ? r.step + Number(r.solved || r.seeking)
+          : 0),
+      0,
+    );
+  return (
+    <main className="world">
+      <picture>
+        <source media="(orientation:portrait)" srcSet={art("portrait")} />
+        <img className="island" src={art("island")} alt="恐龙岛探险地图" />
+      </picture>
+      <h1>
+        <img src={art("title")} alt="小宝的恐龙岛" />
+      </h1>
+      <div className="balance">
+        <button
+          className="counter"
+          aria-label={`已收集 ${stars} 颗星星`}
+          onClick={() => open("prizes")}
+        >
+          <img src={art("star")} alt="" />
+          {stars}
+          <small>/60</small>
+        </button>
+        <button
+          className="counter"
+          aria-label="我的水晶"
+          onClick={() => open("prizes")}
+        >
+          <img src={art("diamond")} alt="" />
+          {save.gems.length}
+        </button>
+        <button
+          className="round"
+          aria-label="设置"
+          onClick={() => open("settings")}
+        >
+          <Settings />
+        </button>
+      </div>
+      {regions.map(({ name, x, y, px, py }, i) => {
+        const n = save.done.filter((l) => zoneOf(l) === i).length;
+        return (
+          <button
+            style={
+              {
+                "--x": x + "%",
+                "--y": y + "%",
+                "--px": px + "%",
+                "--py": py + "%",
+              } as CSSProperties
+            }
+            className={`pin pin${i} ${current === i ? "current" : ""}`}
+            key={name}
+            aria-label={name}
+            onClick={() => open(i)}
+          >
+            {n > 0 && (
+              <span aria-hidden className="village">
+                <img
+                  src={art(["dino4", "dino2", "shell2", "boat", "dino6"][i])}
+                  alt=""
+                />
+                {n >= 2 && (
+                  <img className="little" src={art("diamond")} alt="" />
+                )}
+                {n >= 3 && (
+                  <img className="little" src={art("diamond")} alt="" />
+                )}
+              </span>
+            )}
+            <span className="pin-label">
+              <b>{n === 4 ? <Check /> : i + 1}</b>
+              {name}
+            </span>
+            <span className="jewels">
+              {[0, 1, 2, 3].map((j) => (
+                <i key={j} className={j < n ? "lit" : ""} />
+              ))}
+            </span>
+            {n === 4 && <span className="flag">★</span>}
+          </button>
+        );
+      })}
+      <button
+        className="companion"
+        onClick={() => open("dex")}
+        aria-label="更换伙伴"
+      >
+        <Buddy id={save.buddy} />
+        <span>
+          {dinos[save.buddy][0]} <Repeat2 size={18} />
+        </span>
+      </button>
+      <button className="primary begin" onClick={() => enter(level)}>
+        <Play fill="currentColor" />
+        {save.runs[level]
+          ? "继续冒险"
+          : level === 20
+            ? "隐藏挑战"
+            : completed(save)
+              ? "继续探险"
+              : "开始冒险"}
+      </button>
+      <div className="inventory">
+        <button onClick={() => open("dex")}>
+          <img src={art("book")} alt="" />
+          <b>恐龙图鉴</b>
+        </button>
+        <button onClick={() => open("prizes")}>
+          <img src={art("chest")} alt="" />
+          <b>宝藏</b>
+          {bonusOpen(save) && !save.done.includes(20) && <i />}
+        </button>
+      </div>
+    </main>
+  );
+}
+function Area({
+  id,
+  save,
+  enter,
+}: {
+  id: number;
+  save: Journal;
+  enter: Props["enter"];
+}) {
+  return (
+    <>
+      <div
+        className="area-pic"
+        style={{ backgroundImage: `url(${art("scene" + id)})` }}
+      >
+        <img src={art(regions[id].icon)} alt="" />
+      </div>
+      <div className="stops">
+        {regions[id].levels.map((title, i) => {
+          const l = id * 4 + i,
+            done = save.done.includes(l),
+            locked = i > 0 && !save.done.includes(l - 1);
+          return (
+            <button key={i} disabled={locked} onClick={() => enter(l)}>
+              <b>{i + 1}</b>
+              {title}
+              <span>
+                {locked ? (
+                  <LockKeyhole />
+                ) : done ? (
+                  <>
+                    <Star fill="#ffd02f" />
+                    重玩
+                  </>
+                ) : save.runs[l] ? (
+                  "继续"
+                ) : (
+                  "出发"
+                )}
+              </span>
+              {!locked && <ChevronRight />}
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+function Dex({ save, pick }: { save: Journal; pick: (i: number) => void }) {
+  const [focus, set] = useState(save.buddy);
+  const ids = collection(save);
+  const [name, species, trait, info] = dinos[focus];
+  return (
+    <>
+      <div className="profile">
+        <Buddy id={focus} joy />
+        <div>
+          <h3>
+            {name} · {species}
+          </h3>
+          <strong>{trait}</strong>
+          <p>{info}</p>
+        </div>
+      </div>
+      <div className="shelf">
+        {dinos.map(([name], i) => (
+          <button
+            key={i}
+            disabled={!ids.includes(i)}
+            aria-pressed={i === focus}
+            onClick={() => {
+              silence();
+              set(i);
+              if (save.voice) read(name + "，" + dinos[i][3]);
+            }}
+          >
+            <img data-dino={i} src={art("dino" + i)} alt="" />
+            {ids.includes(i) ? name : <LockKeyhole size={17} />}
+          </button>
+        ))}
+      </div>
+      <button className="primary" onClick={() => pick(focus)}>
+        和{name}一起冒险 <ArrowRight />
+      </button>
+    </>
+  );
+}
+function Hold({ go }: { go: () => void }) {
+  const timer = useRef<number>(0);
+  const [holding, set] = useState(false);
+  const cancel = () => {
+    clearTimeout(timer.current);
+    set(false);
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
+  function start() {
+    cancel();
+    set(true);
+    timer.current = window.setTimeout(go, 900);
+  }
+  return (
+    <button
+      className={"hold secondary " + (holding ? "held" : "")}
+      onPointerDown={start}
+      onPointerUp={cancel}
+      onPointerLeave={cancel}
+      onPointerCancel={cancel}
+      onContextMenu={(e) => e.preventDefault()}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && !e.repeat) start();
+      }}
+      onKeyUp={cancel}
+    >
+      长按进入爸爸观察站
+    </button>
+  );
+}
+function Report({ save }: { save: Journal }) {
+  const rows = stats(save);
+  const weak = rows
+    .filter((r) => r.total > r.solo)
+    .sort((a, b) => a.solo / a.total - b.solo / b.total)[0];
+  return (
+    <div className="report">
+      <h3>近 7 天 · {rows.reduce((a, r) => a + r.total, 0)} 个挑战</h3>
+      {rows.length > 0 ? (
+        <>
+          <table>
+            <thead>
+              <tr>
+                {["能力", "独立", "重试", "提示", "演示"].map((l) => (
+                  <th key={l}>{l}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.label}>
+                  <td>{row.label}</td>
+                  <td>
+                    {row.solo}/{row.total}
+                  </td>
+                  <td>{row.retry}</td>
+                  <td>{row.hint}</td>
+                  <td>{row.demo}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p>发现第二种解法 {rows.reduce((a, r) => a + r.extra, 0)} 次。</p>
+          <p>
+            {weak
+              ? `下次可以一起试试「${weak.label}」，让小宝讲讲自己的方法。`
+              : "这些挑战都是小宝自己一次完成的！"}
+          </p>
+        </>
+      ) : (
+        <p>完成第一个挑战后，这里就有记录啦。</p>
+      )}
+      <p className="fine">
+        独立指没看提示、第一次就答对。重听题目不会影响记录。数据只保存在当前浏览器。
+      </p>
+      {!!save.old.rounds && (
+        <p>
+          旧版已玩 {save.old.rounds} 局，最佳 {save.old.best}/5
+        </p>
+      )}
+    </div>
+  );
+}
+export function Panels({
+  panel,
+  save,
+  open,
+  enter,
+  change,
+}: { panel: Panel; change: (s: Partial<Journal>) => void } & Props) {
+  const close = () => {
+    silence();
+    open(null);
+  };
+  if (panel === null) return null;
+  if (typeof panel === "number")
+    return (
+      <Pop title={regions[panel].name} close={close}>
+        <Area id={panel} save={save} enter={enter} />
+      </Pop>
+    );
+  if (panel === "report")
+    return (
+      <Pop title="爸爸观察站" close={close}>
+        <Report save={save} />
+      </Pop>
+    );
+  if (panel === "dex")
+    return (
+      <Pop
+        title={`恐龙图鉴  ${collection(save).length}/12`}
+        close={close}
+        className="dex"
+      >
+        <Dex
+          save={save}
+          pick={(i) => {
+            change({ buddy: i });
+            close();
+          }}
+        />
+      </Pop>
+    );
+  if (panel === "prizes")
+    return (
+      <Pop title="我的宝藏" close={close}>
+        <img className="prize" src={art("chest")} alt="" />
+        <h3>
+          已过 {completed(save)} 关 · 发现 {save.gems.length} 颗水晶
+        </h3>
+        <p>在矿山或峡谷找到第二种解法，就能获得水晶！</p>
+        {save.old.buildings.length > 0 && (
+          <p>
+            老朋友的纪念品 ·{" "}
+            {save.old.buildings.map((id) => relics[id]).join("、")}
+          </p>
+        )}
+        <button
+          className="primary"
+          disabled={!bonusOpen(save)}
+          onClick={() => enter(20)}
+        >
+          {bonusOpen(save) ? "挑战水晶宝箱" : "找 1 颗水晶或过 4 关解锁"}
+        </button>
+      </Pop>
+    );
+  return (
+    <Pop title="探险设置" close={close}>
+      {(["voice", "music"] as const).map((key) => (
+        <button
+          className="switch"
+          role="switch"
+          key={key}
+          aria-checked={save[key]}
+          onClick={() => {
+            if (key === "voice") {
+              silence();
+              if (!save.voice) read("我们出发吧！");
+            }
+            change({ [key]: !save[key] });
+          }}
+        >
+          {key === "voice" ? "语音陪伴" : "音乐和音效"}
+          <span>{save[key] ? "开" : "关"}</span>
+        </button>
+      ))}
+      <Hold
+        go={() => {
+          open("report");
+          if (save.music) sound();
+        }}
+      />
+    </Pop>
+  );
+}
+export function Finish({
+  level,
+  buddy,
+  newFriend,
+  enter,
+  home,
+  voice,
+  complete,
+}: {
+  level: number;
+  buddy: number;
+  newFriend?: number;
+  complete: boolean;
+  enter: Props["enter"];
+  home: () => void;
+  voice: boolean;
+}) {
+  const name = level === 20 ? "水晶宝箱" : titleOf(level);
+  const next = !complete && level < 19 ? level + 1 : undefined;
+  const msg = complete
+    ? "恐龙岛大团圆！"
+    : newFriend !== undefined
+      ? `新朋友${dinos[newFriend][0]}来啦！`
+      : level === 20
+        ? "宝箱打开啦！"
+        : `${name}，挑战成功！`;
+  return (
+    <main
+      className="finish"
+      style={{ backgroundImage: `url(${art("scene5")})` }}
+    >
+      <div className="victory">
+        <div className="trio">
+          {[0, 1, 2].map((i) => (
+            <img key={i} src={art("star")} alt="" />
+          ))}
+        </div>
+        {complete ? (
+          <div className="family">
+            {dinos.map(([label], i) => (
+              <img key={i} data-dino={i} src={art("dino" + i)} alt={label} />
+            ))}
+          </div>
+        ) : (
+          <Buddy id={newFriend ?? buddy} joy />
+        )}
+        <h2>
+          {msg}
+          {voice && (
+            <button aria-label="听一听" onClick={() => read(msg)}>
+              <Volume2 />
+            </button>
+          )}
+        </h2>
+        {complete && <p>20 关全部完成，12 位伙伴到齐啦！</p>}
+        <div className="actions">
+          <button className="secondary" onClick={home}>
+            回到岛上
+          </button>
+          {next !== undefined && (
+            <button className="primary" onClick={() => enter(next)}>
+              下一关 <ArrowRight />
+            </button>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+}
