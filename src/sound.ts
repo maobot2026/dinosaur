@@ -1,60 +1,94 @@
 import { asset } from "./catalog";
+import voicePack from "./voicePack.json";
+
 let ctx: AudioContext | undefined;
-let clip: HTMLAudioElement | undefined;
 let speaking = false;
 let token = 0;
 let musicTimer: number | undefined;
+const sources = new Set<AudioBufferSourceNode>();
+const cues: Record<string, number[]> = voicePack.cues;
+// A decoded speech pack occupies several MB on iPad. Keep a small LRU and
+// share in-flight downloads when the child taps replay multiple times.
+const buffers = new Map<string, Promise<AudioBuffer>>();
 
 export function wake() {
   try {
     if (!ctx) ctx = new AudioContext();
-    if (ctx.state === "suspended") void ctx.resume().catch(() => {});
+    if (ctx.state !== "running") void ctx.resume().catch(() => {});
   } catch {
     /* The game also works without audio hardware. */
   }
 }
+
 export function silence() {
   token++;
-  clip?.pause();
-  clip = undefined;
+  for (const source of sources) {
+    source.onended = null;
+    source.stop();
+    source.disconnect();
+  }
+  sources.clear();
   speaking = false;
-  window.speechSynthesis?.cancel();
 }
-export function read(text: string, recording?: string) {
-  silence();
-  const current = token;
+
+function loadPack(context: AudioContext, name: string) {
+  let buffer = buffers.get(name);
+  if (buffer) buffers.delete(name);
+  else {
+    buffer = fetch(asset("voices/" + name))
+      .then((response) => {
+        if (!response.ok) throw new Error("Voice unavailable");
+        return response.arrayBuffer();
+      })
+      .then((bytes) => context.decodeAudioData(bytes));
+    buffer.catch(() => {
+      if (buffers.get(name) === buffer) buffers.delete(name);
+    });
+  }
+  buffers.set(name, buffer);
+  if (buffers.size > 6) buffers.delete(buffers.keys().next().value!);
+  return buffer;
+}
+
+async function narrate(context: AudioContext, current: number, keys: string[]) {
+  const clips = await Promise.all(
+    keys.map(async (key) => {
+      const [file, start, duration] = cues[key];
+      const name = voicePack.files[file];
+      const buffer = await loadPack(context, name);
+      return { buffer, start, duration, dad: name.startsWith("dad-") };
+    }),
+  );
+  if (token !== current || document.hidden) return;
+  const volume = context.createGain();
+  volume.gain.value = clips[0].dad ? 1.25 : 0.8;
+  volume.connect(context.destination);
+  let when = context.currentTime + 0.025;
   speaking = true;
-  const done = () => {
-    if (token === current) speaking = false;
-  };
-  const synth = () => {
-    if (token !== current) return;
-    if (!window.speechSynthesis) return done();
-    const u = new SpeechSynthesisUtterance(
-      text
-        .replaceAll("+", "加")
-        .replace(/[−-]/g, "减")
-        .replaceAll("÷", "除以")
-        .replaceAll("=", "等于")
-        .replaceAll("□", "几"),
-    );
-    u.lang = "zh-CN";
-    const voices = speechSynthesis
-      .getVoices()
-      .filter((v) => /^zh[-_]CN/i.test(v.lang));
-    const local = voices.find((v) => v.localService);
-    if (local) u.voice = local;
-    u.rate = 0.88;
-    u.onend = u.onerror = done;
-    speechSynthesis.speak(u);
-  };
-  if (recording) {
-    clip = new Audio(
-      asset("ai-audio/valley-sprout-" + recording + "-success.mp3"),
-    );
-    clip.onended = done;
-    void clip.play().catch(synth);
-  } else synth();
+  for (const { buffer, start, duration } of clips) {
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(volume);
+    source.onended = () => {
+      sources.delete(source);
+      source.disconnect();
+      if (current === token && !sources.size) speaking = false;
+    };
+    source.start(when, start / 1000, duration / 1000);
+    sources.add(source);
+    when += duration / 1000 + 0.15;
+  }
+}
+
+export function read(...keys: string[]) {
+  silence();
+  wake();
+  if (!ctx || !keys.length || document.hidden) return;
+  const current = token;
+  void narrate(ctx, current, keys).catch(() => {
+    // A failed download is retried on replay. Keep the visual puzzle usable.
+    if (token === current) silence();
+  });
 }
 
 function note(

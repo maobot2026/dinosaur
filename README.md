@@ -10,7 +10,13 @@
 
 ## 本地运行
 
-使用 Node.js 22，执行 `npm ci` 安装依赖，执行 `npm run dev` 启动。执行 `npm run offline` 生成可直接用桌面浏览器打开的 `play/小宝的恐龙岛.html`。动态题目由设备的中文语音朗读，缺少语音时可以看题面和图示。游戏没有后端，也无需 API 密钥。
+使用 Node.js 22，执行 `npm ci` 安装依赖，执行 `npm run dev` 启动。执行 `npm run offline` 生成可直接用桌面浏览器打开的 `play/小宝的恐龙岛.html`。游戏没有后端，也无需 API 密钥。
+
+## 语音陪伴
+
+题目、鼓励和恐龙图鉴由 AI 女声晓晓朗读，爸爸对讲机使用 AI 男声云希。两种声音均为预先合成的普通话配音。游戏按题目加载本站 MP3，数字和动作或单位一起读。浏览器不会请求麦克风、调用设备的语音合成，或把玩家的题目和进度发给配音服务。点喇叭可重听，设置里的「语音陪伴」可以关闭自动朗读。单文件版内含配音，断网也能听。
+
+日常开发和部署均直接使用仓库内的配音。只有修改台词时才需要重新生成。安装 Python 3.12、`edge-tts==7.4.2` 和 `miniaudio==1.73`，在项目根目录执行 `python scripts/render-voices.py`。它把 `scripts/voice-lines.ts` 中的游戏台词送到 Edge 语音服务，按停顿切分，生成 `public/voices/` 和 `src/voicePack.json`。生成缓存保存在 `node_modules/.cache/dino-voices`。更新配音时需同步提交音频和索引。
 
 新版使用当前浏览器的 localStorage，独立保存在 `toy-island-v2`。首次打开会读取同一来源的旧存档 `dino-rescue-math-save`，保留伙伴、建筑和历史成绩。旧存档保持原样。不同设备、线上版、本地服务器和单文件版之间不会自动同步进度。禁用存储时只能在本次打开期间保存。
 

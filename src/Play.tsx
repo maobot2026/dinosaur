@@ -27,6 +27,7 @@ import {
   type Journal,
   type Run,
 } from "./journal";
+import { feedbackCues, hintCues, questionCues } from "./narration";
 import { read, silence, sound } from "./sound";
 import { Buddy, Pop } from "./World";
 
@@ -276,7 +277,7 @@ function Hint({
           <button
             className="round"
             aria-label="重听提示"
-            onClick={() => read(text)}
+            onClick={() => read(...hintCues(q, hint, r))}
           >
             <Volume2 />
           </button>
@@ -427,20 +428,8 @@ export default function Play({ save, set, home, settings, next }: Props) {
   const ready = card ? pick.ids.length === 2 : !!pick.digits;
   useEffect(() => {
     if (voice && !solved) {
-      const intro = save.history.some((e) => e.skill === q.skill)
-        ? ""
-        : rail
-          ? "小宝，帮我开火车去接恐龙蛋吧。"
-          : q.skill === "bridge"
-            ? "恐龙宝宝想过河。"
-            : zone === 2
-              ? "我们来孵一颗恐龙蛋。"
-              : zone === 3
-                ? "小船要出发啦。"
-                : zone === 4
-                  ? "打开石门，找找藏起来的恐龙。"
-                  : "";
-      read(intro + follow);
+      const intro = !save.history.some((e) => e.skill === q.skill);
+      read(...questionCues(q, zone, r, intro));
     }
     return () => {
       silence();
@@ -482,13 +471,16 @@ export default function Play({ save, set, home, settings, next }: Props) {
     });
     set(state);
     warn(false);
-    if (voice) read(currentPuzzle(state.runs[level]).story);
+    if (voice) {
+      const run = state.runs[level];
+      read(...questionCues(currentPuzzle(run), zone, run));
+    }
   }
   const ask = () => {
     const n = Math.min(4, r.hint + 1);
     change({ hint: n });
     showHint(true);
-    if (voice) read(q.hints[n - 1]);
+    if (voice) read(...hintCues(q, n, r));
   };
   function go() {
     if (!ready || solved || busy || once.current) return;
@@ -515,22 +507,18 @@ export default function Play({ save, set, home, settings, next }: Props) {
         if (music) sound(valid ? "win" : "again");
         if (valid) {
           if (voice) {
-            if (r.split === 1)
-              read("第一步成功！" + currentPuzzle(result.runs[level]).story);
-            else
-              read(
-                "答对啦，小宝！",
-                r.step === 0 ? "03" : r.step === 1 ? "07" : "04",
-              );
+            if (r.split === 1) {
+              const run = result.runs[level];
+              read("stepWon", ...questionCues(currentPuzzle(run), zone, run));
+            } else read("won" + r.step);
           }
         } else {
           warn(true);
-          if (voice) read(feedback(r));
           if (r.attempts >= 1 && !r.hint && !seeking) {
             set(update(result, { hint: 1 }));
             showHint(true);
-            if (voice) read(q.hints[0]);
-          }
+            if (voice) read(...hintCues(q, 1, r));
+          } else if (voice) read(...feedbackCues(feedback(r)));
         }
       }, 2 * ms),
     );
@@ -591,7 +579,9 @@ export default function Play({ save, set, home, settings, next }: Props) {
         <div className="mission">
           <button
             aria-label="重听题目"
-            onClick={() => read(solved ? "挑战成功！" : follow)}
+            onClick={() =>
+              solved ? read("挑战成功！") : read(...questionCues(q, zone, r))
+            }
           >
             <Volume2 />
           </button>
@@ -712,7 +702,7 @@ export default function Play({ save, set, home, settings, next }: Props) {
                     hint: 0,
                   });
                   setTravel(0);
-                  if (voice) read("再找一种走法，收集水晶！");
+                  if (voice) read("bonus");
                 }}
               >
                 <img src={art("diamond")} alt="" />

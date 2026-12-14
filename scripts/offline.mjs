@@ -22,9 +22,8 @@ const files = {};
 const artwork = (await readdir("public/art"))
   .filter((name) => name.endsWith(".webp"))
   .map((name) => "art/" + name);
-const sounds = ["03", "04", "07"].map(
-  (id) => "ai-audio/valley-sprout-" + id + "-success.mp3",
-);
+const voicePack = JSON.parse(await readFile("src/voicePack.json", "utf8"));
+const sounds = voicePack.files.map((name) => "voices/" + name);
 for (const path of [...artwork, ...sounds]) {
   const data = await readFile("public/" + path);
   const mime = path.endsWith(".mp3") ? "audio/mpeg" : "image/webp";

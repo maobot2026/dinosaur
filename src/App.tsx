@@ -68,7 +68,7 @@ export default function App() {
     }
   }
   return (
-    <div className="game" onPointerDown={wake} onKeyDown={wake}>
+    <div className="game" onClickCapture={wake} onKeyDown={wake}>
       {view === "map" && <MapScreen save={save} open={open} enter={enter} />}
       {view === "play" && run && (
         <Play
