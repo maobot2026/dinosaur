@@ -10,8 +10,13 @@ export async function createEffects(host: HTMLDivElement, signal: AbortSignal) {
     resolution: Math.min(devicePixelRatio, 1.5),
     autoDensity: true,
   });
+  const dispose = () =>
+    app.destroy(
+      { removeView: true, releaseGlobalResources: false },
+      { children: true },
+    );
   if (signal.aborted) {
-    app.destroy(true, { children: true });
+    dispose();
     return;
   }
   app.ticker.maxFPS = 30;
@@ -75,9 +80,5 @@ export async function createEffects(host: HTMLDivElement, signal: AbortSignal) {
       }
     });
   });
-  signal.addEventListener(
-    "abort",
-    () => app.destroy(true, { children: true }),
-    { once: true },
-  );
+  signal.addEventListener("abort", dispose, { once: true });
 }

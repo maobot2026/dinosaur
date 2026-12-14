@@ -87,3 +87,49 @@ test("memory leaves start face down and can be revisited without scoring", async
   await expect(page.locator(".toy-win")).toBeVisible();
   expect((await saveOf(page)).history.at(-1)?.result).toBe("demo");
 });
+
+test("the island keeps animating after switching between all ten games", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("./");
+  const tap = (name: string) =>
+    page.getByRole("button", { name, exact: true }).tap();
+  await tap("设置");
+  for (const sw of await page.getByRole("switch").all()) await sw.tap();
+  await tap("关闭");
+  const frames = async () =>
+    page.evaluate(async () => {
+      for (let i = 0; i < 7; i++) await new Promise(requestAnimationFrame);
+    });
+  const webgl = await page.evaluate(
+    () => !!document.createElement("canvas").getContext("webgl2"),
+  );
+  if (webgl) await expect(page.locator(".effects canvas")).toHaveCount(1);
+  for (const [index, zone] of [
+    "彩虹矿山",
+    "瀑布峡谷",
+    "恐龙孵化谷",
+    "水晶港口",
+    "火山遗迹",
+  ].entries()) {
+    for (const i of [0, 1]) {
+      await tap(zone);
+      await page.locator(".stops button").nth(i).tap();
+      await expect(page.locator(".arena")).toBeVisible();
+      if (webgl) await expect(page.locator(".toy-land canvas")).toHaveCount(1);
+      await frames();
+      const level = index * 4 + i;
+      if ([0, 5, 12, 13].includes(level)) {
+        await solveToy(page, level, 0);
+        await tap("下一步");
+        await frames();
+      }
+      await tap("返回地图");
+      await frames();
+      expect(errors, zone + " " + i).toEqual([]);
+    }
+  }
+});

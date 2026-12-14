@@ -23,8 +23,15 @@ export async function scenery(
     autoDensity: true,
     preference: "webgl",
   });
+  // The island's sparkle overlay is still drawing from Pixi's shared pools.
+  // Passing true to destroy would invalidate those pools for every renderer.
+  const dispose = () =>
+    app.destroy(
+      { removeView: true, releaseGlobalResources: false },
+      { children: true },
+    );
   if (signal.aborted) {
-    app.destroy(true, { children: true });
+    dispose();
     return;
   }
   host.appendChild(app.canvas);
@@ -158,7 +165,7 @@ export async function scenery(
   signal.addEventListener(
     "abort",
     () => {
-      app.destroy(true, { children: true });
+      dispose();
       texture.destroy(true);
     },
     { once: true },
