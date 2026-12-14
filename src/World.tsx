@@ -22,10 +22,24 @@ import {
   bonusOpen,
   collection,
   completed,
+  nextChallenge,
   nextLevel,
   stats,
   type Journal,
 } from "./journal";
+import { toyAt, unlocked, toyReport } from "./toys/adventure";
+import {
+  TrainFront,
+  Pickaxe,
+  Construction,
+  Footprints,
+  Scale,
+  Cherry,
+  Container,
+  Waves,
+  Sun,
+  History,
+} from "lucide-react";
 import { read, silence, sound } from "./sound";
 
 export function Effects({ where }: { where: string }) {
@@ -118,11 +132,11 @@ export function MapScreen({ save, open, enter }: Props) {
   const current = zoneOf(level);
   const stars =
     completed(save) * 3 +
-    Object.entries(save.runs).reduce(
+    Object.entries({ ...save.runs, ...save.sessions }).reduce(
       (n, [l, r]) =>
         n +
         (Number(l) < 20 && !save.done.includes(+l)
-          ? r.step + Number(r.solved || r.seeking)
+          ? r.step + Number(r.solved || ("seeking" in r && r.seeking))
           : 0),
       0,
     );
@@ -132,6 +146,30 @@ export function MapScreen({ save, open, enter }: Props) {
         <source media="(orientation:portrait)" srcSet={art("portrait")} />
         <img className="island" src={art("island")} alt="恐龙岛探险地图" />
       </picture>
+      <div className="map-life" aria-hidden>
+        <span className="map-flow" />
+        <span className="map-flight">
+          <img src={art("dino6")} alt="" />
+        </span>
+        {save.done.some((n) => n < 4) && (
+          <img className="map-engine" src={art("train")} alt="" />
+        )}
+        {save.done.some((n) => zoneOf(n) === 1) && (
+          <span className="map-crossing">
+            <img alt="" src={art("dino1")} />
+          </span>
+        )}
+        {save.done.some((n) => zoneOf(n) === 2) && (
+          <img className="map-hatch" src={art("shell2")} alt="" />
+        )}
+        {save.done.some((n) => zoneOf(n) === 3) && (
+          <>
+            <i className="map-beacon" />
+            <img className="map-sailing" src={art("boat")} alt="" />
+          </>
+        )}
+        {save.done.some((n) => zoneOf(n) === 4) && <i className="map-glow" />}
+      </div>
       <h1>
         <img src={art("title")} alt="小宝的恐龙岛" />
       </h1>
@@ -217,7 +255,7 @@ export function MapScreen({ save, open, enter }: Props) {
       </button>
       <button className="primary begin" onClick={() => enter(level)}>
         <Play fill="currentColor" />
-        {save.runs[level]
+        {save.runs[level] || save.sessions[level]
           ? "继续冒险"
           : level === 20
             ? "隐藏挑战"
@@ -239,6 +277,18 @@ export function MapScreen({ save, open, enter }: Props) {
     </main>
   );
 }
+const emblems = {
+  train: TrainFront,
+  dig: Pickaxe,
+  bridge: Construction,
+  jump: Footprints,
+  balance: Scale,
+  fruit: Cherry,
+  crane: Container,
+  water: Waves,
+  light: Sun,
+  time: History,
+};
 function Area({
   id,
   save,
@@ -260,11 +310,20 @@ function Area({
         {regions[id].levels.map((title, i) => {
           const l = id * 4 + i,
             done = save.done.includes(l),
-            locked = i > 0 && !save.done.includes(l - 1);
+            locked = !unlocked(save, l);
+          const Icon = emblems[toyAt(l)];
           return (
             <button key={i} disabled={locked} onClick={() => enter(l)}>
-              <b>{i + 1}</b>
-              {title}
+              <b className={"emblem" + (i > 1 ? " hard" : "")}>
+                <Icon />
+              </b>
+              <div className="stop-title">
+                {title}
+                <small>
+                  {i < 2 ? "基础" : "进阶"} ·{" "}
+                  {locked ? "先过第" + (i - 1) + "关" : i + 1 + " 关"}
+                </small>
+              </div>
               <span>
                 {locked ? (
                   <LockKeyhole />
@@ -273,7 +332,7 @@ function Area({
                     <Star fill="#ffd02f" />
                     重玩
                   </>
-                ) : save.runs[l] ? (
+                ) : save.runs[l] || save.sessions[l] ? (
                   "继续"
                 ) : (
                   "出发"
@@ -358,6 +417,7 @@ function Hold({ go }: { go: () => void }) {
 }
 function Report({ save }: { save: Journal }) {
   const rows = stats(save);
+  const recent = toyReport(save);
   const weak = rows
     .filter((r) => r.total > r.solo)
     .sort((a, b) => a.solo / a.total - b.solo / b.total)[0];
@@ -388,7 +448,17 @@ function Report({ save }: { save: Journal }) {
               ))}
             </tbody>
           </table>
-          <p>发现第二种解法 {rows.reduce((a, r) => a + r.extra, 0)} 次。</p>
+          {recent.length > 0 && (
+            <p>
+              玩过 {recent.length} 种玩具 · 自己完成{" "}
+              {recent.reduce((n, r) => n + r.independent, 0)} 次（含重试）
+            </p>
+          )}
+          {recent
+            .filter((r) => r.improved)
+            .map((r) => (
+              <p key={r.name}>「{titleOf(r.level)}」从需要帮忙到自己完成了！</p>
+            ))}
           <p>
             {weak
               ? `下次可以一起试试「${weak.label}」，让小宝讲讲自己的方法。`
@@ -399,7 +469,7 @@ function Report({ save }: { save: Journal }) {
         <p>完成第一个挑战后，这里就有记录啦。</p>
       )}
       <p className="fine">
-        独立指没看提示、第一次就答对。重听题目不会影响记录。数据只保存在当前浏览器。
+        主动试摆、撤销和重听不影响独立记录。只有数学判断出错才计重试。数据只保存在当前浏览器。
       </p>
       {!!save.old.rounds && (
         <p>
@@ -456,7 +526,9 @@ export function Panels({
         <h3>
           已过 {completed(save)} 关 · 发现 {save.gems.length} 颗水晶
         </h3>
-        <p>在矿山或峡谷找到第二种解法，就能获得水晶！</p>
+        <p>
+          每个小游戏关卡首次集齐三颗星，就能拿一颗水晶。集到第一颗就能玩宝箱啦！
+        </p>
         {save.old.buildings.length > 0 && (
           <p>
             老朋友的纪念品 ·{" "}
@@ -502,6 +574,7 @@ export function Panels({
   );
 }
 export function Finish({
+  save,
   level,
   buddy,
   newFriend,
@@ -510,6 +583,7 @@ export function Finish({
   voice,
   complete,
 }: {
+  save: Journal;
   level: number;
   buddy: number;
   newFriend?: number;
@@ -519,7 +593,7 @@ export function Finish({
   voice: boolean;
 }) {
   const name = level === 20 ? "水晶宝箱" : titleOf(level);
-  const next = !complete && level < 19 ? level + 1 : undefined;
+  const next = !complete && level < 20 ? nextChallenge(save) : undefined;
   const msg = complete
     ? "恐龙岛大团圆！"
     : newFriend !== undefined

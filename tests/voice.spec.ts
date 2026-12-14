@@ -21,7 +21,10 @@ async function trackAudio(page: Page) {
     // Disconnected nodes in WebKit may never fire "ended" when stopped
     // before their scheduled start. Observe the actual output connection.
     const disconnect = proto.disconnect;
-    proto.disconnect = function (this: AudioBufferSourceNode, ...args: unknown[]) {
+    proto.disconnect = function (
+      this: AudioBufferSourceNode,
+      ...args: unknown[]
+    ) {
       Reflect.apply(disconnect, this, args);
       window.liveClips.delete(this);
     };
@@ -64,15 +67,15 @@ for (const offline of [false, true]) {
       const played = () => page.evaluate(() => window.speechEvents);
       const live = () => page.evaluate(() => window.liveClips.size);
       await tap("开始冒险");
-      const intro = [cues.welcome[2], cues.firstRide[2], cues.tickets[2]];
+      const intro = [cues["play-train"][2], cues["riders10"][2]];
       await expect.poll(played).toEqual(intro);
       await tap("爸爸对讲机");
-      await expect.poll(played).toEqual([...intro, cues.forward[2]]);
+      await expect.poll(played).toEqual([...intro, cues["dad-train"][2]]);
       await expect.poll(live).toBe(1);
       await tap("重听提示");
       await expect
         .poll(played)
-        .toEqual([...intro, cues.forward[2], cues.forward[2]]);
+        .toEqual([...intro, cues["dad-train"][2], cues["dad-train"][2]]);
       await tap("我来试试");
       await expect.poll(live).toBe(0);
       await tap("重听题目");
@@ -85,7 +88,9 @@ for (const offline of [false, true]) {
       const before = await played();
       await tap("继续冒险");
       await tap("爸爸对讲机");
-      await expect(page.getByRole("button", { name: "重听提示" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "重听提示" })).toHaveCount(
+        0,
+      );
       await tap("我来试试");
       expect(await played()).toEqual(before);
     },

@@ -12,6 +12,8 @@ import { zoneOf } from "./catalog";
 import { Effects, Finish, MapScreen, Panels, type Panel } from "./World";
 import { music, silence, sound, wake } from "./sound";
 import Play from "./Play";
+import { advanceToy, enterToy } from "./toys/adventure";
+import Arcade from "./Arcade";
 
 export default function App() {
   const [save, set] = useState(() => load());
@@ -21,6 +23,7 @@ export default function App() {
   const [friend, reveal] = useState<number>();
   const [warning, notify] = useState(false);
   const run = save.runs[save.active];
+  const session = save.sessions[save.active];
   const zone = view === "play" ? zoneOf(save.active) : 5;
   useEffect(() => {
     try {
@@ -49,7 +52,7 @@ export default function App() {
     show("map");
   }
   function enter(level: number) {
-    const s = openLevel(save, level);
+    const s = level === 20 ? openLevel(save, level) : enterToy(save, level);
     if (s === save) return;
     silence();
     open(null);
@@ -58,9 +61,10 @@ export default function App() {
     if (s.music) sound("go");
   }
   function next() {
-    const s = advance(save);
+    silence();
+    const s = session ? advanceToy(save) : advance(save);
     set(s);
-    if (!s.runs[s.active]) {
+    if (!s.runs[s.active] && !s.sessions[s.active]) {
       celebrate(completed(s) === 20 && completed(save) === 19);
       reveal(collection(s).find((i) => !collection(save).includes(i)));
       show("finish");
@@ -70,6 +74,17 @@ export default function App() {
   return (
     <div className="game" onClickCapture={wake} onKeyDown={wake}>
       {view === "map" && <MapScreen save={save} open={open} enter={enter} />}
+      {view === "play" && session && (
+        <Arcade
+          key={save.active + ":" + session.step}
+          save={save}
+          set={set}
+          next={next}
+          home={home}
+          settings={() => open("settings")}
+          paused={panel !== null}
+        />
+      )}
       {view === "play" && run && (
         <Play
           key={save.active + ":" + run.step}
@@ -82,6 +97,7 @@ export default function App() {
       )}
       {view === "finish" && (
         <Finish
+          save={save}
           complete={complete}
           level={save.active}
           buddy={save.buddy}
@@ -95,7 +111,7 @@ export default function App() {
         where={
           view === "map"
             ? "map"
-            : view === "finish" || run?.solved
+            : view === "finish" || run?.solved || session?.solved
               ? "win"
               : "playing"
         }

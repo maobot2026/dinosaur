@@ -20,19 +20,23 @@ test("packaged file plays offline without any network requests", async ({
   await page.goto(pathToFileURL(file).href);
   await expect(page.locator(".island")).toBeVisible();
   await page.getByText("开始冒险").tap();
-  const tile = page.getByRole("button", { name: "车票 +20" });
-  await tile.dragTo(page.getByRole("button", { name: "位置 1" }));
-  await expect(page.getByRole("button", { name: "位置 1" })).toHaveText("+20");
-  await page.getByRole("button", { name: "车票 +7" }).tap();
-  await page.getByText("发车").tap();
-  await expect(page.getByText("下一题")).toBeVisible();
+  await page.locator('[data-move="up"]').tap();
+  await expect(page.getByText("下一步")).toBeVisible();
+  await page.getByRole("button", { name: "返回地图" }).tap();
+  await page.getByRole("button", { name: "瀑布峡谷" }).tap();
+  await page.locator(".stops button").first().tap();
+  const plank = page.locator(".ct-spare").first();
+  await plank.dragTo(page.locator(".ct-stage"), {
+    targetPosition: { x: 310, y: 170 },
+  });
+  await expect(page.locator(".ct-laid")).toHaveCount(1);
   await page
     .locator("img")
     .evaluateAll((images) => Promise.all(images.map((i) => i.decode())));
   expect(issues).toEqual([]);
 });
 
-test("compact devices keep the prompt, keyboard, help and reset separate", async ({
+test("compact devices keep the prompt, mirror controls, help and reset separate", async ({
   page,
 }, info) => {
   await page.goto("./");
@@ -47,34 +51,46 @@ test("compact devices keep the prompt, keyboard, help and reset separate", async
     [1024, 680],
   ]) {
     await page.setViewportSize({ width, height });
-    await page.locator(".keys").waitFor();
+    await page.locator(".mz-portal").waitFor();
     const collisions = await page.evaluate(() => {
       const rect = (s: string) =>
         document.querySelector(s)!.getBoundingClientRect();
-      const pairs = [
-        [".nav strong", ".mission"],
-        [".progress", ".mission"],
-        [".math", ".reset"],
-        [".math", ".walkie"],
-        [".mission", ".object"],
-      ];
-      const bad = pairs.filter(([a, b]) => {
-        const x = rect(a),
-          y = rect(b);
-        return (
-          x.left < y.right &&
-          x.right > y.left &&
-          x.top < y.bottom &&
-          x.bottom > y.top
-        );
-      });
-      if (
-        rect(".commit").bottom > innerHeight ||
-        rect(".keys").bottom > innerHeight
-      )
-        bad.push(["screen"]);
-      return bad;
+      const header = rect(".playbar"),
+        task = rect(".toy-task"),
+        errors: string[] = [];
+      for (const control of document.querySelectorAll(
+        ".arena button,.playbar button",
+      )) {
+        const box = control.getBoundingClientRect();
+        if (
+          box.left < -0.5 ||
+          box.right > innerWidth + 0.5 ||
+          box.top < 0 ||
+          box.bottom > innerHeight + 0.5
+        )
+          errors.push("screen " + control.getAttribute("aria-label"));
+        if (control.closest(".arena") && box.top < header.bottom - 0.5)
+          errors.push("header");
+        if (
+          control.closest(".toy-tools") &&
+          box.left < task.right &&
+          box.bottom > task.top &&
+          box.top < task.bottom
+        )
+          errors.push("task");
+        if (
+          !control.contains(
+            document.elementFromPoint(
+              box.x + box.width / 2,
+              box.y + box.height / 2,
+            ),
+          )
+        )
+          errors.push("covered " + control.getAttribute("aria-label"));
+      }
+      return errors;
     });
+    expect.soft(collisions, width + "x" + height).toEqual([]);
     await page.screenshot({ path: info.outputPath("screen" + width + ".png") });
     expect.soft(collisions, width + "x" + height).toEqual([]);
   }

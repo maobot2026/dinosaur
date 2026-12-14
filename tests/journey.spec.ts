@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { KEY, currentPuzzle, type Journal } from "../src/journal";
+import { KEY, currentPuzzle, openLevel, type Journal } from "../src/journal";
 import { regions } from "../src/catalog";
 import { solutions } from "../src/gameLogic";
 
@@ -37,6 +37,14 @@ test("touch play, recovery, split calculations, legacy progress and parent repor
   for (const sw of await page.getByRole("switch").all()) await sw.tap();
   await btn("关闭").tap();
   expect((await state()).old.buddies).toContain(4);
+  // Simulate returning with four in-flight v2 games. Finish those in place.
+  let previous = await state();
+  for (const level of [4, 8, 12, 16]) previous = openLevel(previous, level);
+  await page.evaluate(
+    ([key, data]) => localStorage.setItem(key, data),
+    [KEY, JSON.stringify(previous)],
+  );
+  await page.reload();
   async function solve() {
     const s = await state(),
       r = s.runs[s.active],
@@ -126,6 +134,6 @@ test("blocked storage does not prevent play", async ({ page }) => {
   );
   await page.goto("./");
   await page.getByText("开始冒险").tap();
-  await expect(page.locator(".mission")).toContainText("38");
+  await expect(page.locator(".toy-task")).toContainText("10");
   await expect(page.locator(".warning")).toBeVisible();
 });

@@ -10,6 +10,7 @@ import {
   type Puzzle,
   type Entry,
 } from "./gameLogic";
+import { validSession, unlocked, type Session } from "./toys/adventure";
 import { legacyIds, relics } from "./catalog";
 
 export const KEY = "toy-island-v2";
@@ -32,6 +33,7 @@ export type Journal = {
   done: number[];
   active: number;
   runs: Record<number, Run>;
+  sessions: Record<number, Session>;
   history: Entry[];
   gems: string[];
   buddy: number;
@@ -71,6 +73,7 @@ export function load(storage?: Storage): Journal {
     done: [],
     active: 0,
     runs: {},
+    sessions: {},
     history: [],
     gems: [],
     buddy: 0,
@@ -100,7 +103,10 @@ export function load(storage?: Storage): Journal {
       out.history = Array.isArray(data.history)
         ? data.history.filter(
             (e: Entry) =>
-              e && Object.hasOwn(skills, e.skill) && Number.isFinite(e.time),
+              e &&
+              typeof e.key === "string" &&
+              Object.hasOwn(skills, e.skill) &&
+              Number.isFinite(e.time),
           )
         : [];
       out.gems = Array.isArray(data.gems)
@@ -111,6 +117,10 @@ export function load(storage?: Storage): Journal {
       out.buddy = collection(out).includes(data.buddy) ? data.buddy : 0;
       for (let i = 0; i <= 20; i++)
         if (valid(data.runs?.[i])) out.runs[i] = data.runs[i];
+      for (let i = 0; i < 20; i++) {
+        if (!out.runs[i] && validSession(data.sessions?.[i], i))
+          out.sessions[i] = data.sessions[i];
+      }
       if (
         Number.isInteger(data.active) &&
         data.active >= 0 &&
@@ -137,21 +147,25 @@ export const collection = (s: Journal) => {
     ]),
   ];
 };
+export function nextChallenge(s: Journal) {
+  // Let a child start with either basic game and still finish the same area.
+  const base = s.active < 20 ? s.active - (s.active % 4) : 0;
+  return Array.from({ length: 20 }, (_, i) => (base + i) % 20).find(
+    (i) => !s.done.includes(i) && unlocked(s, i),
+  );
+}
 export function nextLevel(s: Journal) {
-  if (s.runs[s.active]) return s.active;
+  if (s.runs[s.active] || s.sessions[s.active]) return s.active;
+  const next = nextChallenge(s);
   if (
     s.active < 20 &&
-    s.done.includes(s.active) &&
-    s.active % 4 !== 3 &&
-    !s.done.includes(s.active + 1)
+    next !== undefined &&
+    Math.floor(s.active / 4) === Math.floor(next / 4)
   )
-    return s.active + 1;
-  const pending = Object.keys(s.runs);
+    return next;
+  const pending = Object.keys({ ...s.runs, ...s.sessions });
   if (pending.length) return Number(pending[0]);
-  const l = Array.from({ length: 20 }, (_, i) => i).find(
-    (i) => !s.done.includes(i),
-  );
-  return l ?? (s.done.includes(20) ? 0 : 20);
+  return next ?? (s.done.includes(20) ? 0 : 20);
 }
 function fresh(s: Journal, level: number, step: number): Run {
   return {

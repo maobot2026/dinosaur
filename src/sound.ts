@@ -156,3 +156,32 @@ export function music(enabled: boolean, zone: number) {
     zone === 4 ? 480 : 395,
   );
 }
+
+// Short, touch-triggered mechanical and musical cues. Keep speech unobscured.
+export function toySound(name: string, action: string) {
+  const v = speaking ? 0.024 : 0.06;
+  if (action === "whistle") {
+    [660, 990].forEach((f) => {
+      note(f, 0, 0.42, v, "triangle");
+      note(f, 0.26, 0.6, v, "triangle");
+    });
+  } else if (name === "train") {
+    [0, 0.19, 0.35, 0.49, 0.61, 0.72].forEach((d, i) =>
+      note(90 + (i % 2) * 58, d, 0.17, v * 1.2, "triangle"),
+    );
+  } else if (name === "water") {
+    [380, 500, 640, 740].forEach((f, i) => note(f, i * 0.053, 0.16, v));
+  } else if (name === "jump" && action.startsWith("power")) {
+    note(215 * 2 ** (Number(action.at(-1)) / 9), 0, 0.22, v);
+  } else if (name === "jump") {
+    [262, 330, 392, 523, 659].forEach((f, i) => note(f, i * 0.05, 0.14, v));
+  } else if (name === "light") {
+    [740, 988].forEach((f, i) => note(f, i * 0.085, 0.42, v));
+  } else if (["dig", "crane", "bridge"].includes(name)) {
+    note(180, 0, 0.14, v * 1.5, "triangle");
+    note(310, 0.077, 0.09, v, "triangle");
+  } else {
+    note(name === "fruit" ? 660 : 523, 0, 0.21, v);
+    note(784, 0.06, 0.24, v * 0.6);
+  }
+}
