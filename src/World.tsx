@@ -26,6 +26,7 @@ import {
   nextLevel,
   stats,
   type Journal,
+  type ResetKind,
 } from "./journal";
 import { toyAt, unlocked, toyReport } from "./toys/adventure";
 import {
@@ -40,6 +41,12 @@ import {
   Sun,
   History,
 } from "lucide-react";
+import {
+  Hold,
+  ParentActions,
+  ProgressManager,
+  TrialMenu,
+} from "./ParentControls";
 import { read, silence, sound } from "./sound";
 
 export function Effects({ where }: { where: string }) {
@@ -121,13 +128,27 @@ export function Pop({
     </dialog>
   );
 }
-export type Panel = number | "dex" | "settings" | "report" | "prizes" | null;
+export type Panel =
+  | number
+  | "dex"
+  | "settings"
+  | "report"
+  | "prizes"
+  | "progress"
+  | "resetDone"
+  | "trial"
+  | null;
 type Props = {
   save: Journal;
   open: (p: Panel) => void;
-  enter: (level: number) => void;
+  enter: (level: number, step?: number) => void;
 };
-export function MapScreen({ save, open, enter }: Props) {
+export function MapScreen({
+  save,
+  open,
+  enter,
+  exitTrial,
+}: Props & { exitTrial: () => void }) {
   const level = nextLevel(save);
   const current = zoneOf(level);
   const stars =
@@ -174,23 +195,39 @@ export function MapScreen({ save, open, enter }: Props) {
         <img src={art("title")} alt="小宝的恐龙岛" />
       </h1>
       <div className="balance">
-        <button
-          className="counter"
-          aria-label={`已收集 ${stars} 颗星星`}
-          onClick={() => open("prizes")}
-        >
-          <img src={art("star")} alt="" />
-          {stars}
-          <small>/60</small>
-        </button>
-        <button
-          className="counter"
-          aria-label="我的水晶"
-          onClick={() => open("prizes")}
-        >
-          <img src={art("diamond")} alt="" />
-          {save.gems.length}
-        </button>
+        {save.trial ? (
+          <>
+            <button
+              className="counter trial-badge"
+              onClick={() => open("trial")}
+            >
+              试玩选关
+            </button>
+            <button className="counter trial-badge" onClick={exitTrial}>
+              退出试玩
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              className="counter"
+              aria-label={`已收集 ${stars} 颗星星`}
+              onClick={() => open("prizes")}
+            >
+              <img src={art("star")} alt="" />
+              {stars}
+              <small>/60</small>
+            </button>
+            <button
+              className="counter"
+              aria-label="我的水晶"
+              onClick={() => open("prizes")}
+            >
+              <img src={art("diamond")} alt="" />
+              {save.gems.length}
+            </button>
+          </>
+        )}
         <button
           className="round"
           aria-label="设置"
@@ -385,36 +422,6 @@ function Dex({ save, pick }: { save: Journal; pick: (i: number) => void }) {
     </>
   );
 }
-function Hold({ go }: { go: () => void }) {
-  const timer = useRef<number>(0);
-  const [holding, set] = useState(false);
-  const cancel = () => {
-    clearTimeout(timer.current);
-    set(false);
-  };
-  useEffect(() => () => clearTimeout(timer.current), []);
-  function start() {
-    cancel();
-    set(true);
-    timer.current = window.setTimeout(go, 900);
-  }
-  return (
-    <button
-      className={"hold secondary " + (holding ? "held" : "")}
-      onPointerDown={start}
-      onPointerUp={cancel}
-      onPointerLeave={cancel}
-      onPointerCancel={cancel}
-      onContextMenu={(e) => e.preventDefault()}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" && !e.repeat) start();
-      }}
-      onKeyUp={cancel}
-    >
-      长按进入爸爸观察站
-    </button>
-  );
-}
 function Report({ save }: { save: Journal }) {
   const rows = stats(save);
   const recent = toyReport(save);
@@ -485,7 +492,14 @@ export function Panels({
   open,
   enter,
   change,
-}: { panel: Panel; change: (s: Partial<Journal>) => void } & Props) {
+  reset,
+  toggleTrial,
+}: {
+  reset: (kind: ResetKind) => void;
+  toggleTrial: () => void;
+  panel: Panel;
+  change: (s: Partial<Journal>) => void;
+} & Props) {
   const close = () => {
     silence();
     open(null);
@@ -497,9 +511,30 @@ export function Panels({
         <Area id={panel} save={save} enter={enter} />
       </Pop>
     );
-  if (panel === "report")
+  if (panel === "trial" && save.trial)
+    return (
+      <Pop key="trial" title="爸爸试玩" className="trial-panel" close={close}>
+        <TrialMenu enter={enter} exit={toggleTrial} />
+      </Pop>
+    );
+  if (panel === "progress" && !save.trial)
+    return (
+      <Pop key="progress" title="进度管理" close={close}>
+        <ProgressManager save={save} reset={reset} />
+      </Pop>
+    );
+  if (panel === "resetDone")
+    return (
+      <Pop key="done" title="进度已更新" close={close}>
+        <button className="primary" onClick={close}>
+          回到岛上
+        </button>
+      </Pop>
+    );
+  if (panel === "report" && !save.trial)
     return (
       <Pop title="爸爸观察站" close={close}>
+        <ParentActions trial={toggleTrial} manage={() => open("progress")} />
         <Report save={save} />
       </Pop>
     );
@@ -564,12 +599,19 @@ export function Panels({
           <span>{save[key] ? "开" : "关"}</span>
         </button>
       ))}
-      <Hold
-        go={() => {
-          open("report");
-          if (save.music) sound();
-        }}
-      />
+      {save.trial ? (
+        <div className="parent-actions">
+          <button onClick={() => open("trial")}>试玩选关</button>
+          <button onClick={toggleTrial}>退出试玩</button>
+        </div>
+      ) : (
+        <Hold
+          go={() => {
+            open("report");
+            if (save.music) sound();
+          }}
+        />
+      )}
     </Pop>
   );
 }

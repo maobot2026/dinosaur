@@ -65,6 +65,8 @@ export function playBridge(r: Round, moves: string[]): BridgeBoard {
     }
     if (saw !== -1) {
       if (action === "back") saw = -1;
+      if (/^blade[1-9]\d*$/.test(action))
+        blade = Math.min(next - position, Number(action.slice(5)));
       if (action === "more") blade = Math.min(next - position, blade + 1);
       if (action === "less") blade = Math.max(1, blade - 1);
       if (action === "cut") place(saw, blade);
@@ -238,7 +240,7 @@ export type DigBoard = Board & {
   suggestion: number;
   blocked: number;
 };
-const neighbors = (i: number, cols: number, count: number) =>
+export const neighbors = (i: number, cols: number, count: number) =>
   [i - cols, i + cols, i - 1, i + 1].filter(
     (j) =>
       j >= 0 &&

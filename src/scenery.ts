@@ -89,8 +89,7 @@ export async function scenery(
           return app.stage.addChild(g);
         })
       : [];
-  let t = 0,
-    camera = Number(host.dataset.distance);
+  let t = 0;
   app.ticker.add((ticker) => {
     if (document.hidden || host.dataset.paused === "true") return;
     const dt = Math.min(0.08, ticker.deltaMS / 1000);
@@ -100,9 +99,9 @@ export async function scenery(
     const width = texture.width * zoom,
       height = texture.height * zoom;
     const train = name === "train";
-    const distance = train ? Number(host.dataset.distance) + travel.current : 0;
-    camera += (distance - camera) * Math.min(1, dt * 3.8);
-    const view = train ? camera * w * 0.49 : Math.sin(t * 0.23) * w * 0.014;
+    const view = train
+      ? travel.current * w * 0.56
+      : Math.sin(t * 0.23) * w * 0.014;
     const center = (w - width) / 2 - view;
     terrain.forEach((g, i) => {
       const turn = Math.floor(-center / width) + i;

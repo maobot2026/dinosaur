@@ -31,6 +31,7 @@ type Mirror = {
   y: number;
   tilt: number;
   fixed: boolean;
+  collector?: boolean;
   turns: number;
 };
 type Crystal = { x: number; y: number; power: number };
@@ -61,7 +62,7 @@ export function traceRay(
     const i = mirrors.findIndex((m) => m.x === x && m.y === y);
     if (i !== -1) {
       hits.push(i);
-      d = mirrors[i].tilt ? d ^ 1 : 3 - d;
+      d = mirrors[i].collector ? 0 : mirrors[i].tilt ? d ^ 1 : 3 - d;
     }
     const k = crystals.findIndex((c) => c.x === x && c.y === y);
     if (k !== -1) {
@@ -115,12 +116,21 @@ export function lightGame(
   const wanted = [row, 0, 1, 1, 0, 1 - row];
   const route = [0, 1 + row, 3 + row, 5];
   const initial = pivots.map(([x, y], i) => {
+    const collector = !high && i === 5;
     const fixed =
-      i !== 0 &&
-      i !== 5 &&
-      (!high || (!advanced && step === 1) || (step !== 2 && x === 5));
+      collector ||
+      (i !== 0 &&
+        i !== 5 &&
+        (!high || (!advanced && step === 1) || (step !== 2 && x === 5)));
     const wrong = i === 0 || (!fixed && (advanced || i === 5 || !!roll(0, 1)));
-    return { x, y, fixed, tilt: wanted[i] ^ Number(wrong), turns: 0 };
+    return {
+      x,
+      y,
+      fixed,
+      collector,
+      tilt: wanted[i] ^ Number(wrong),
+      turns: 0,
+    };
   });
   const solution = route
     .filter((i) => initial[i].tilt !== wanted[i])
@@ -146,7 +156,7 @@ export function lightGame(
   return {
     guide: next === undefined ? undefined : "mirror" + next,
     speech: "goal" + target,
-    goal: solved ? "光芒点亮了石门！" : `转动圆镜，给石门送去 ${target} 点能量`,
+    goal: `点圆镜，让光带着 ${target} 点到石门`,
     math:
       ray.powers.length === 1
         ? `${start} → ? → ${target}`
@@ -163,9 +173,6 @@ export function lightGame(
     target,
     start,
     next,
-    feedback: wrong
-      ? `光到了！能量还${ray.energy > target ? "多" : "差"} ${Math.abs(ray.energy - target)} 点。`
-      : undefined,
     mistake: badArrival,
   } satisfies Board & Record<string, unknown>;
 }
@@ -309,11 +316,7 @@ export function timeGame(
     [answer, answer + 1, missing !== 0 ? -answer : answer - 2],
     roll,
   );
-  const solution = [
-    "frame" + missing,
-    "event" + candidates.indexOf(answer),
-    "replay",
-  ];
+  const solution = ["frame" + missing, "event" + candidates.indexOf(answer)];
   let frame = missing === 0 ? actions.length : 0,
     pick = -1,
     replay = false;
@@ -325,12 +328,14 @@ export function timeGame(
     }
     if (
       move.startsWith("event") &&
-      frame === missing &&
+      (frame === missing || replay) &&
       candidates[Number(move.slice(5))] !== undefined
     ) {
       pick = Number(move.slice(5));
-      replay = false;
+      frame = actions.length;
+      replay = true;
     }
+    // Existing saves may contain a separate replay action.
     if (move === "replay" && pick >= 0) {
       frame = actions.length;
       replay = true;
@@ -362,22 +367,15 @@ export function timeGame(
     outcome,
     solved,
     replay,
-    guide:
-      frame !== missing
-        ? solution[0]
-        : guessed !== answer
-          ? solution[1]
-          : "replay",
+    guide: frame === missing || miss ? solution[1] : solution[0],
     speech: "leftOver" + end,
     goal: solved
       ? "故事拼好啦！"
       : miss
-        ? "再点一次问号，换个线索"
-        : pick >= 0
-          ? "按播放，看看对不对"
-          : frame === missing
-            ? "挑一条线索，补回故事"
-            : "点问号，找回丢失的故事",
+        ? "再换一条线索试试吧"
+        : frame === missing
+          ? "挑一条线索，补回故事"
+          : "点问号，找回丢失的故事",
     math: replay ? symbol + (miss ? " ≠ " : " = ") + end : story + " → " + end,
     hint:
       missing === 0

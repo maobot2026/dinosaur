@@ -19,6 +19,8 @@ import { train } from "./toys/Railway";
 import { dig, bridge, jump } from "./toys/Construction";
 import { balance, crane, water } from "./toys/Harbor";
 import { light, fruit, time } from "./toys/Mystery";
+import { animateScene } from "./toys/transfer";
+import { Gesture } from "./toys/Gesture";
 import "./arcade.css";
 
 const toys: Record<ToyName, Toy> = {
@@ -40,6 +42,7 @@ type Props = {
   next: () => void;
   home: () => void;
   settings: () => void;
+  chooseTrial: () => void;
   paused: boolean;
 };
 export default function Arcade({
@@ -48,6 +51,7 @@ export default function Arcade({
   next,
   home,
   settings,
+  chooseTrial,
   paused,
 }: Props) {
   const level = save.active,
@@ -82,19 +86,23 @@ export default function Arcade({
   }, []);
   useEffect(() => {
     if (!solved || win || paused) return;
-    const t = window.setTimeout(
-      () => {
-        reveal(true);
-        if (!started.current) {
-          if (save.music) sound("win");
-          if (save.voice)
-            read(r.attempts > 0 && !r.hint ? "selfCorrect" : "yay-" + name);
-          started.current = true;
-        }
-      },
-      reduced ? 80 : 1450,
-    );
-    return () => clearTimeout(t);
+    const duration = reduced
+      ? 80
+      : name === "time"
+        ? 2400
+        : name === "light"
+          ? 1950
+          : 1450;
+    return animateScene(arena.current!, duration, (elapsed) => {
+      if (elapsed < duration) return;
+      reveal(true);
+      if (!started.current) {
+        if (save.music) sound("win");
+        if (save.voice)
+          read(r.attempts > 0 && !r.hint ? "selfCorrect" : "yay-" + name);
+        started.current = true;
+      }
+    });
   }, [solved, win, paused, save.voice, save.music]);
   useEffect(() => {
     if (solved || !moves.length || !board.feedback) {
@@ -114,9 +122,9 @@ export default function Arcade({
     el?.setAttribute("data-glow", "");
     return () => el?.removeAttribute("data-glow");
   }, [tutor, needsUndo, moves, board.guide, restart]);
-  function act(move: string) {
+  function act(move: string, ...more: string[]) {
     if (paused || solved) return;
-    const path = [...moves, move];
+    const path = [...moves, move, ...more];
     const changed = toy.play(r, path);
     if (save.music) toySound(name, move);
     setFirst(false);
@@ -161,7 +169,6 @@ export default function Arcade({
         paused={paused}
         reduced={reduced}
         travel={travel}
-        moves={moves.reduce((n, m) => n + (m === "back" ? -1 : 1), 0)}
       />
       <header className="playbar">
         <button className="round" onClick={home} aria-label="返回地图">
@@ -169,16 +176,32 @@ export default function Arcade({
         </button>
         <div className="toy-brand">
           <strong>{titleOf(level)}</strong>
-          <div className="toy-stars" aria-label={`第${step + 1}个挑战，共3个`}>
-            {[0, 1, 2].map((i) => (
-              <img
-                key={i}
-                src={art("star")}
-                className={i < step || (i === step && solved) ? "bright" : ""}
-                alt=""
-              />
-            ))}
-          </div>
+          {save.trial ? (
+            <button
+              className="trial-jump"
+              aria-label="试玩选关"
+              onClick={() => {
+                silence();
+                chooseTrial();
+              }}
+            >
+              试玩 · 第{step + 1}题
+            </button>
+          ) : (
+            <div
+              className="toy-stars"
+              aria-label={`第${step + 1}个挑战，共3个`}
+            >
+              {[0, 1, 2].map((i) => (
+                <img
+                  key={i}
+                  src={art("star")}
+                  className={i < step || (i === step && solved) ? "bright" : ""}
+                  alt=""
+                />
+              ))}
+            </div>
+          )}
         </div>
         <div className="toy-task" aria-live="polite">
           <button
@@ -259,6 +282,7 @@ export default function Arcade({
       <div
         className={"arena" + (first ? " just-arrived" : "")}
         ref={arena}
+        onPointerDownCapture={() => setFirst(false)}
         inert={win || paused}
       >
         <Scene
@@ -273,6 +297,9 @@ export default function Arcade({
           muted={!save.music}
           reduced={reduced}
         />
+        {first && step === 0 && !reduced && !paused && !help && !solved && (
+          <Gesture game={name} />
+        )}
       </div>
       {win && (
         <aside className="toy-win">
@@ -295,7 +322,6 @@ function Backdrop({
   name,
   paused,
   reduced,
-  moves,
   travel,
 }: {
   travel: { current: number };
@@ -303,7 +329,6 @@ function Backdrop({
   name: string;
   paused: boolean;
   reduced: boolean;
-  moves: number;
 }) {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -324,7 +349,6 @@ function Backdrop({
       aria-hidden
       ref={host}
       data-paused={paused}
-      data-distance={moves}
     />
   );
 }

@@ -1,6 +1,7 @@
 import type { Entry, Skill } from "../gameLogic";
 import type { Journal } from "../journal";
 import type { Board, Round } from "./types";
+import { lightGame, timeGame } from "./MysteryLogic";
 
 export const names = [
   "train",
@@ -67,7 +68,8 @@ export function unlocked(s: Journal, level: number) {
     Number.isInteger(level) &&
     level >= 0 &&
     level < 20 &&
-    (level % 4 < 2 ||
+    (s.trial ||
+      level % 4 < 2 ||
       s.done.includes(level - 2) ||
       s.done.includes(level) ||
       !!s.runs[level] ||
@@ -106,7 +108,19 @@ export function startStage(s: Journal, level: number, step = 0): Journal {
 }
 export function enterToy(s: Journal, level: number): Journal {
   if (!unlocked(s, level)) return s;
-  if (s.runs[level] || s.sessions[level]) return { ...s, active: level };
+  const r = s.sessions[level];
+  // Before automatic validation a child could save a correct clue or beam
+  // while still waiting for the final button or the second mirror.
+  if (
+    r &&
+    !r.solved &&
+    r.moves.length &&
+    (level === 16 || toyAt(level) === "time")
+  ) {
+    const board = level === 16 ? lightGame(r, r.moves) : timeGame(r, r.moves);
+    if (board.solved) return applyMove({ ...s, active: level }, r.moves, board);
+  }
+  if (s.runs[level] || r) return { ...s, active: level };
   return startStage(s, level);
 }
 export function changeSession(s: Journal, patch: Partial<Session>): Journal {

@@ -1074,3 +1074,78 @@
     display: none;
   }
 }
+.ct-crossing .ct-vehicle .ct-truck {
+  animation: ct-roll 0.16s 6 alternate;
+}
+@keyframes ct-roll {
+  to {
+    translate: 0 -3%;
+    rotate: -2deg;
+  }
+}
+.ct-cost {
+  position: absolute;
+  z-index: 5;
+  top: 10%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  padding: 0.08em 0.3em;
+  font-size: clamp(14px, 3.6cqmin, 32px);
+  background: #954319;
+  color: white;
+  border: 2px solid #ffcb4f;
+  border-radius: 1em;
+  opacity: 0;
+  animation: ct-cost 0.82s ease-out;
+}
+.ct-cost.recharge {
+  background: #106b34;
+}
+.ct-cost svg {
+  height: 0.96em;
+  color: #ffe345;
+}
+@keyframes ct-cost {
+  15%,
+  58% {
+    opacity: 1;
+  }
+  to {
+    translate: 0 -90%;
+    opacity: 0;
+  }
+}
+.ct-aim,
+.ct-impact {
+  position: absolute;
+  pointer-events: none;
+  z-index: 3;
+  top: 47%;
+  width: min(9cqw, 14cqh);
+  height: 2.5cqh;
+  translate: -50% -50%;
+  border: 0.52cqh solid #ffffcb;
+  border-radius: 50%;
+  box-shadow:
+    0 0 5px #ffb504,
+    inset 0 0 6px #ffa325;
+  animation: ct-place 0.24s ease-out;
+}
+.ct-impact {
+  opacity: 0;
+  animation: ct-impact 0.47s 0.63s ease-out;
+}
+@keyframes ct-impact {
+  0% {
+    opacity: 1;
+    scale: 0.35;
+  }
+  100% {
+    opacity: 0;
+    scale: 1.9;
+  }
+}
+.ct-cube[data-trail] {
+  background: #c4782b;
+}

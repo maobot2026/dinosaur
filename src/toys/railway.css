@@ -44,23 +44,62 @@
 .rr-load small {
   font-size: 0.7em;
 }
-.rr-engine,
-.rr-car,
 .rr-stop,
 .rr-arrival {
   position: absolute;
   transform: translate(-50%, -100%);
   z-index: 2;
 }
-.rr-engine {
-  width: min(15cqw, 25cqh);
-  aspect-ratio: 408/328;
-  transform-origin: center bottom;
-  filter: drop-shadow(0 4px 2px #61340b56);
+.rr-vehicle {
+  position: absolute;
+  height: 0;
+  z-index: 3;
+  transform-origin: 0 0;
+  pointer-events: none;
 }
-.rr-loco {
+.rr-engine,
+.rr-engine:hover:not(:disabled),
+.rr-engine:active:not(:disabled) {
+  position: absolute;
+  display: block;
+  bottom: 0;
+  left: 0;
   width: 100%;
+  aspect-ratio: 408/328;
+  min-height: 0;
+  transform: translate(-46.69%, 4.27%);
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+  translate: none;
+  scale: none;
+  filter: drop-shadow(0 3px 2px #61340b56);
 }
+.rr-engine.steering {
+  cursor: grabbing;
+  filter: drop-shadow(0 0 7px #ffed91);
+}
+.rr-engine > * {
+  pointer-events: none;
+}
+.rr-loco,
+.rr-drive-wheels {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.rr-count {
+  padding: 0 0.28em;
+  background: #fff6cf;
+  border-radius: 0.45em;
+  color: #86410b;
+  animation: pop 0.35s;
+}
+.rr-load {
+  z-index: 4;
+}
+
 .rr-driver {
   position: absolute;
   width: 27%;
@@ -72,7 +111,6 @@
   clip-path: inset(0 0 5% round 16%);
   animation: rr-look 4s ease-in-out infinite;
 }
-.rr-moving .rr-loco,
 .rr-moving .rr-driver {
   animation: rr-jiggle 0.16s alternate infinite;
 }
@@ -145,7 +183,12 @@
   }
 }
 .rr-car {
-  width: 13.4cqw;
+  position: absolute;
+  left: -50%;
+  bottom: 0;
+  width: 100%;
+  aspect-ratio: 1.63;
+  transform: translateY(-23%);
   font-size: clamp(13px, 1.87cqw, 30px);
   border: 0.2cqw solid #573323;
   background: linear-gradient(#ffd342 0%, #e98412 90%);
@@ -153,7 +196,7 @@
     inset 0 -4px 0 #a14a23,
     0 4px 0 #703509;
   border-radius: 0.6cqw 0.6cqw 1cqw 1cqw;
-  transform: translate(-50%, -110%);
+
   padding: 0.35cqw 0.39cqw 1.7cqw;
 }
 .rr-car.rr-color1 {
@@ -162,10 +205,7 @@
 .rr-car.rr-color2 {
   background: linear-gradient(#99f181, #229d46);
 }
-.rr-car:has(~ .rr-color2),
-.rr-color2 {
-  width: 11cqw;
-}
+
 .rr-cabin {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -199,30 +239,22 @@
 }
 .rr-wheel {
   position: absolute;
-  bottom: -20%;
-  width: 19%;
+  bottom: 0;
+  width: 20%;
   aspect-ratio: 1;
   background:
     radial-gradient(#ffe58e 0 15%, transparent 19%),
     repeating-conic-gradient(#f29925 0 14deg, #ac3523 15deg 45deg);
   border: 0.34cqw solid #4f3326;
   border-radius: 50%;
-  left: 11%;
+  left: -40%;
 }
 .rr-wheel:last-child {
-  left: 71%;
-}
-.rr-going .rr-wheel {
-  animation: rr-rolling 0.36s linear infinite;
-}
-@keyframes rr-rolling {
-  to {
-    rotate: 360deg;
-  }
+  left: 20%;
 }
 .rr-stop {
   width: 27%;
-  height: 22%;
+  height: min(22%, 25cqw);
   font-size: clamp(19px, min(3.9cqw, 6.8cqh), 62px);
   min-height: 0;
   isolation: isolate;
@@ -323,14 +355,14 @@
   font-size: 0.75em;
 }
 .rr-arrival {
-  font-size: clamp(18px, 3.4cqw, 54px);
+  font-size: clamp(13px, 2.65cqw, 48px);
   white-space: nowrap;
-  transform: translate(-50%, -77%);
+  transform: translate(-50%, -94%);
   padding: 0.24em 0.45em;
 }
 .rr-arrival img {
   position: absolute;
-  width: 60%;
+  width: min(60%, 10cqh);
   bottom: 94%;
   right: 20%;
 }
@@ -412,7 +444,7 @@
   transition: top 0.2s;
 }
 .rr-points .rr-right i:after {
-  top: 55%;
+  top: calc(100% - 0.8em);
 }
 .rr-console .rr-engine-start {
   background: linear-gradient(#bef347, #47b52f);
@@ -463,12 +495,7 @@
     font-size: 4cqw;
     top: 10%;
   }
-  .rr-engine {
-    width: 18cqw;
-  }
-  .rr-seat {
-    aspect-ratio: 0.78;
-  }
+
   .rr-car b {
     font-size: 2.4cqw;
   }
@@ -481,7 +508,7 @@
   .rr-stop {
     width: 36%;
     font-size: 5.8cqw;
-    left: 81% !important;
+    max-width: 32%;
   }
   .rr-stop .rr-board small {
     font-size: 0.55em;
@@ -530,11 +557,9 @@
     font-size: 11px;
     width: 18cqw;
   }
-  .rr-engine {
-    width: 20cqh;
-  }
-  .rr-car {
-    max-width: 13cqw;
+
+  .rr-arrival {
+    font-size: min(2.65cqw, 6.5cqh);
   }
   .rr-driver {
     top: 16%;
@@ -562,10 +587,6 @@
   height: 56%;
   background: linear-gradient(90deg, #ffffd2, #ffdc5660 54%, transparent);
   clip-path: polygon(0 48%, 100% 0, 100% 100%, 0 58%);
-  pointer-events: none;
-}
-.rr-engine,
-.rr-car {
   pointer-events: none;
 }
 

@@ -6,17 +6,23 @@ import {
   KEY,
   load,
   openLevel,
+  resetProgress,
+  trialJournal,
+  type ResetKind,
   type Journal,
 } from "./journal";
 import { zoneOf } from "./catalog";
 import { Effects, Finish, MapScreen, Panels, type Panel } from "./World";
 import { music, silence, sound, wake } from "./sound";
 import Play from "./Play";
-import { advanceToy, enterToy } from "./toys/adventure";
+import { advanceToy, enterToy, startStage } from "./toys/adventure";
 import Arcade from "./Arcade";
 
 export default function App() {
-  const [save, set] = useState(() => load());
+  const [progress, saveProgress] = useState(() => load());
+  const [trial, setTrial] = useState<Journal | null>(null);
+  const save = trial ?? progress;
+  const set = trial ? setTrial : saveProgress;
   const [view, show] = useState<"map" | "play" | "finish">("map");
   const [panel, open] = useState<Panel>(null);
   const [complete, celebrate] = useState(false);
@@ -27,11 +33,11 @@ export default function App() {
   const zone = view === "play" ? zoneOf(save.active) : 5;
   useEffect(() => {
     try {
-      localStorage.setItem(KEY, JSON.stringify(save));
+      localStorage.setItem(KEY, JSON.stringify(progress));
     } catch {
       notify(true);
     }
-  }, [save]);
+  }, [progress]);
   useEffect(() => {
     music(save.music, zone);
     return () => music(false, zone);
@@ -51,8 +57,28 @@ export default function App() {
     open(null);
     show("map");
   }
-  function enter(level: number) {
-    const s = level === 20 ? openLevel(save, level) : enterToy(save, level);
+  function toggleTrial() {
+    home();
+    if (trial) setTrial(null);
+    else {
+      setTrial(trialJournal(progress));
+      open("trial");
+    }
+  }
+  function reset(kind: ResetKind) {
+    if (trial) return;
+    silence();
+    saveProgress(resetProgress(progress, kind));
+    show("map");
+    open("resetDone");
+  }
+  function enter(level: number, step?: number) {
+    const s =
+      level === 20
+        ? openLevel(save, level, step)
+        : trial && step !== undefined
+          ? startStage(save, level, step)
+          : enterToy(save, level);
     if (s === save) return;
     silence();
     open(null);
@@ -73,15 +99,23 @@ export default function App() {
   }
   return (
     <div className="game" onClickCapture={wake} onKeyDown={wake}>
-      {view === "map" && <MapScreen save={save} open={open} enter={enter} />}
+      {view === "map" && (
+        <MapScreen
+          save={save}
+          open={open}
+          enter={enter}
+          exitTrial={toggleTrial}
+        />
+      )}
       {view === "play" && session && (
         <Arcade
-          key={save.active + ":" + session.step}
+          key={save.active + ":" + session.step + ":" + session.seed}
           save={save}
           set={set}
           next={next}
           home={home}
           settings={() => open("settings")}
+          chooseTrial={() => open("trial")}
           paused={panel !== null}
         />
       )}
@@ -121,6 +155,8 @@ export default function App() {
         open={open}
         save={save}
         enter={enter}
+        reset={reset}
+        toggleTrial={toggleTrial}
         change={(patch) => set({ ...save, ...patch })}
       />
       {warning && (

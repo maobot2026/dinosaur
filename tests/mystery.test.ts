@@ -100,15 +100,15 @@ test("scrubbing the film never scores it and a mistaken ending can be repaired",
   for (const step of [0, 1, 2]) {
     const r = { ...round, advanced: true, level: 19, step };
     const b = timeGame(r, []);
-    const [frame, correct, replay] = b.solution;
+    const [frame, correct] = b.solution;
     const wrong = correct === "event0" ? "event1" : "event0";
-    const attempts = [frame, wrong, replay];
+    const attempts = [frame, wrong];
     assert.equal(
       timeGame(r, [frame, correct, "frame0", "frame3"]).solved,
       false,
     );
     assert.ok(timeGame(r, attempts).miss);
-    const fixed = timeGame(r, [...attempts, frame, correct, replay]);
+    const fixed = timeGame(r, [...attempts, correct]);
     assert.ok(fixed.solved);
     assert.equal(fixed.outcome, fixed.end);
   }

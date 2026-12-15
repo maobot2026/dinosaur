@@ -1,11 +1,10 @@
-import { useEffect, useState, useRef, type CSSProperties } from "react";
+import { useLayoutEffect, useState, useRef, type CSSProperties } from "react";
 import {
   Check,
   ChevronRight,
   Eye,
   EyeOff,
   Hand,
-  Play,
   RotateCw,
   Search,
   Sparkles,
@@ -21,6 +20,8 @@ import {
   type LightBoard,
   type TimeBoard,
 } from "./MysteryLogic";
+import { animateScene } from "./transfer";
+import { useTrail } from "./useTrail";
 import "./mystery.css";
 
 const sign = (n: number) => (n >= 0 ? "+" + n : "−" + -n);
@@ -28,7 +29,106 @@ const box = (x: number, y: number) => ({
   left: ((x + 0.5) / 7) * 100 + "%",
   top: ((y + 0.5) / 5) * 100 + "%",
 });
-function LightMaze({ board: b, act, help }: ToyProps<LightBoard>) {
+// A tap on the sun runs the same pulse again, without turning a mirror or
+// adding an attempt. Only update the score when the pulse crosses a crystal.
+function Pulse({ board: b, reduced }: { board: LightBoard; reduced: boolean }) {
+  const { path, energy, reached } = b.ray;
+  const last = path.length - 1;
+  const [step, setStep] = useState(reduced ? last : 0);
+  const ball = useRef<HTMLDivElement>(null);
+  // A move or a new replay remounts Pulse. Track elapsed time only while
+  // the scene is visible, and turn the corner at each grid point.
+  useLayoutEffect(() => {
+    const node = ball.current;
+    if (!node || reduced) return;
+    const duration = Math.min(175, 1450 / last);
+    let index = 0;
+    return animateScene(node, duration * last, (elapsed) => {
+      const t = elapsed === duration * last ? last : elapsed / duration,
+        cell = Math.floor(t);
+      if (cell !== index) {
+        index = cell;
+        setStep(cell);
+      }
+      if (cell === last) return;
+      const [x, y] = path[cell],
+        [nx, ny] = path[cell + 1];
+      Object.assign(
+        node.style,
+        box(x + (nx - x) * (t - cell), y + (ny - y) * (t - cell)),
+      );
+    });
+  }, [last, reduced]);
+  const arrived = reduced || step >= last;
+  const lit = b.crystals.filter((c) =>
+    path.slice(0, step + 1).some(([x, y]) => c.x === x && c.y === y),
+  );
+  const current = arrived ? energy : lit.reduce((n, c) => n + c.power, b.start);
+  const gap = b.target - current;
+  return (
+    <>
+      {!reduced && !arrived && (
+        <div ref={ball} className="mz-pulse" style={box(0, 2)} />
+      )}
+      {b.crystals.map((v, i) => (
+        <div
+          key={i}
+          className={
+            "mz-prism" +
+            (lit.includes(v) ? " mz-on" : "") +
+            (v.power < 0 ? " mz-neg" : "")
+          }
+          style={box(v.x, v.y)}
+        >
+          <img src={art("diamond")} alt="" />
+          <b>{sign(v.power)}</b>
+        </div>
+      ))}
+      <div
+        className={"mz-portal" + (arrived && reached ? " mz-on" : "")}
+        style={box(6, 2)}
+      >
+        <img src={art(arrived && b.solved ? "open" : "gate")} alt="石门" />
+        <b>{b.target}</b>
+        <small>石门</small>
+      </div>
+      <div className="mz-meter">
+        <span>
+          光球 <b>{current}</b>
+        </span>
+        <b aria-hidden>{gap === 0 ? "=" : gap > 0 ? "<" : ">"}</b>
+        <span>
+          目标 <b>{b.target}</b>
+        </span>
+      </div>
+      <div className="mz-direction" role="status">
+        <strong>
+          {!arrived
+            ? "跟着光球看一看"
+            : !reached
+              ? "光还没到门口"
+              : gap === 0
+                ? "刚刚好！"
+                : (gap > 0 ? "还差 " : "多了 ") + Math.abs(gap) + " 点"}
+        </strong>
+        {!b.solved && (
+          <small>{reached ? "点圆镜换条路" : "点发光的圆镜转弯"}</small>
+        )}
+      </div>
+    </>
+  );
+}
+function LightMaze({
+  board: b,
+  act,
+  help,
+  reduced,
+  moves,
+}: ToyProps<LightBoard>) {
+  const [pulse, replay] = useState(0);
+  const focus = b.ray.reached
+    ? 0
+    : b.ray.hits.filter((i) => !b.mirrors[i].fixed).at(-1);
   const points = b.ray.path
     .map(([x, y]) => [x * 100 + 50, y * 100 + 50].join(","))
     .join(" ");
@@ -52,6 +152,13 @@ function LightMaze({ board: b, act, help }: ToyProps<LightBoard>) {
           className="mz-ray"
         >
           <g strokeLinecap="round" strokeLinejoin="round" fill="none">
+            <path
+              d="M50 250H150V50H550V450H150V250 M550 250H650"
+              stroke="#a3bcf6"
+              strokeOpacity=".38"
+              strokeWidth="8"
+              strokeDasharray="9 14"
+            />
             <polyline
               points={points}
               stroke="#ff8400"
@@ -67,15 +174,41 @@ function LightMaze({ board: b, act, help }: ToyProps<LightBoard>) {
               strokeDasharray="19 65"
               className="mz-raymotion"
             />
+            {b.ray.path.slice(1).map(([x, y], i) => {
+              const [px, py] = b.ray.path[i];
+              return (
+                <path
+                  key={i}
+                  d="M-7 -9L4 0L-7 9"
+                  transform={`translate(${(x + px + 1) * 50} ${(y + py + 1) * 50}) rotate(${(Math.atan2(y - py, x - px) * 180) / Math.PI})`}
+                  stroke="#dc620a"
+                  strokeWidth="5"
+                />
+              );
+            })}
           </g>
         </svg>
-        <div style={box(0, 2)} className="mz-source">
+        <Pulse key={moves.length + "-" + pulse} board={b} reduced={reduced} />
+        <button
+          type="button"
+          style={box(0, 2)}
+          className="mz-source"
+          aria-label="点太阳，跟着光球走"
+          onClick={() => replay((p) => p + 1)}
+        >
+          <small>起点</small>
           <Sun fill="#ffbe28" />
           <b>{b.start}</b>
           <ChevronRight />
-        </div>
+        </button>
         {b.mirrors.map((m, i) => {
           const active = b.ray.hits.includes(i);
+          if (m.collector)
+            return (
+              <div key={i} className="mz-outlet" style={box(m.x, m.y)}>
+                <ChevronRight />
+              </div>
+            );
           const mirror = (
             <i
               style={{
@@ -92,7 +225,14 @@ function LightMaze({ board: b, act, help }: ToyProps<LightBoard>) {
             <button
               key={i}
               style={box(m.x, m.y)}
-              className={cls + (help && i === b.next ? " mz-point" : "")}
+              className={
+                cls +
+                (help && i === b.next
+                  ? " mz-point"
+                  : !b.solved && !help && i === focus
+                    ? " mz-focus"
+                    : "")
+              }
               data-move={"mirror" + i}
               onClick={() => act("mirror" + i)}
               aria-label={`旋转圆镜 ${i + 1}`}
@@ -102,27 +242,6 @@ function LightMaze({ board: b, act, help }: ToyProps<LightBoard>) {
             </button>
           );
         })}
-        {b.crystals.map((v, i) => (
-          <div
-            key={i}
-            className={
-              "mz-prism" +
-              (b.ray.lit.includes(i) ? " mz-on" : "") +
-              (v.power < 0 ? " mz-neg" : "")
-            }
-            style={box(v.x, v.y)}
-          >
-            <img src={art("diamond")} alt="" />
-            <b>{sign(v.power)}</b>
-          </div>
-        ))}
-        <div
-          className={"mz-portal" + (b.ray.reached ? " mz-on" : "")}
-          style={box(6, 2)}
-        >
-          <img src={art(b.solved ? "open" : "gate")} alt="石门" />
-          <b>{b.target}</b>
-        </div>
       </div>
     </div>
   );
@@ -218,16 +337,57 @@ function Pile({ n, kind = 0 }: { n: number; kind?: number }) {
   );
 }
 
-function Orchard({ board: b, act, buddy, help }: ToyProps<FruitBoard>) {
+function Orchard({
+  board: b,
+  act,
+  buddy,
+  help,
+  reduced,
+}: ToyProps<FruitBoard>) {
+  const { marked, bind } = useTrail(
+    "leaf",
+    (path, i) =>
+      !b.eaten.includes(i) &&
+      (b.miss || !b.selected.includes(i)) &&
+      path.length + (b.miss ? 0 : b.selected.length) < b.needed,
+    act,
+  );
   const cols = b.cards.length === 4 ? 2 : b.cards.length === 6 ? 3 : 4;
   const snack = b.lastMeal.length > 0;
+  const orchard = useRef<HTMLDivElement>(null);
+  const meal = b.lastMeal.join(",");
+  useLayoutEffect(() => {
+    if (!meal || !orchard.current || reduced) return;
+    const target = orchard.current
+      .querySelector(".mz-snack > img")!
+      .getBoundingClientRect();
+    const fruits = orchard.current.querySelectorAll<HTMLElement>(".mz-flight");
+    fruits.forEach((fruit, i) => {
+      const pos = fruit.getBoundingClientRect();
+      const x = target.left + target.width * 0.64 - pos.left - pos.width * 0.5;
+      const y = target.top + target.height * 0.37 - pos.top - pos.height * 0.5;
+      fruit.animate(
+        [
+          { opacity: 0, translate: "0 0", scale: 0.45 },
+          { opacity: 1, translate: "0 -15px", scale: 1.22, offset: 0.18 },
+          {
+            opacity: 1,
+            translate: `${x * 0.62}px ${y * 0.65 - 46}px`,
+            scale: 1,
+            offset: 0.64,
+          },
+          { opacity: 0, translate: `${x}px ${y}px`, scale: 0.4 },
+        ],
+        { duration: 780, delay: i * 95, easing: "ease-in-out" },
+      );
+    });
+  }, [meal, reduced]);
   return (
-    <div className={"mz-orchard mz-cols" + cols}>
+    <div ref={orchard} className={"mz-orchard mz-cols" + cols}>
       <OrchardPaint />
       <div className="mz-snack">
         <div className="mz-wish">
-          <Fruit kind={1} />
-          <strong>× {b.target}</strong>
+          <strong>凑 {b.target} 个</strong>
         </div>
         <img
           key={b.eaten.length}
@@ -266,7 +426,11 @@ function Orchard({ board: b, act, buddy, help }: ToyProps<FruitBoard>) {
             selected = b.selected.includes(i),
             last = b.lastMeal.includes(i);
           const showing =
-            !b.hidden || eaten || selected || (b.reveal && b.seen.has(i));
+            marked.includes(i) ||
+            !b.hidden ||
+            eaten ||
+            selected ||
+            (b.reveal && b.seen.has(i));
           const cls =
             "mz-leaf" +
             (showing ? " mz-show" : "") +
@@ -280,7 +444,8 @@ function Orchard({ board: b, act, buddy, help }: ToyProps<FruitBoard>) {
               data-move={"leaf" + i}
               className={cls}
               disabled={eaten}
-              onClick={() => act("leaf" + i)}
+              data-trail={marked.includes(i) || undefined}
+              {...bind(i)}
               aria-pressed={selected}
               aria-label={`第${i + 1}片叶子，${eaten ? "已吃掉" : showing ? card.value + "个水果" : "翻一翻"}`}
             >
@@ -361,20 +526,20 @@ function Detective({
       ? stock
       : change;
   const isVisiting = playhead !== undefined || dragged !== undefined;
-  const canReplace = missing && !isVisiting;
-  useEffect(() => {
-    if (!b.replay || reduced || moves.at(-1) !== "replay") {
+  const canReplace = (missing || b.replay) && dragged === undefined;
+  useLayoutEffect(() => {
+    if (!b.replay || reduced || !moves.at(-1)?.startsWith("event")) {
       setPlayhead(undefined);
       return;
     }
     setPlayhead(0);
-    const timers = Array.from({ length: frames }, (_, i) =>
-      window.setTimeout(
-        () => setPlayhead(i + 1 === frames ? undefined : i + 1),
-        350 * (i + 1),
-      ),
-    );
-    return () => timers.forEach(clearTimeout);
+    let head = 0;
+    return animateScene(bar.current!, frames * 560, (elapsed) => {
+      const index = Math.floor(elapsed / 560);
+      if (head === index) return;
+      head = index;
+      setPlayhead(index === frames ? undefined : index);
+    });
   }, [b.replay, moves.length, frames, reduced]);
   function fromX(clientX: number) {
     const rect = bar.current!.getBoundingClientRect();
@@ -392,6 +557,9 @@ function Detective({
         <img className="mz-scenery" src={art("scene2")} alt="" />
         <div className="mz-still" />
         <span className="mz-date">{title}</span>
+        {active > 0 && !last && stock !== undefined && (
+          <span className="mz-stock">现在有 {stock} 个</span>
+        )}
         <div className="mz-detect" key={active}>
           <img src={art("dino" + buddy)} alt={dinos[buddy][0]} />
           <Search />
@@ -476,28 +644,19 @@ function Detective({
             );
           })}
         </div>
-        <button
-          className="mz-play"
-          disabled={b.pick < 0 || isVisiting}
-          data-move="replay"
-          onClick={() => act("replay")}
-          aria-label="播放故事"
-        >
-          <Play fill="currentColor" />
-          播放
-        </button>
       </div>
       <div className="mz-clues">
         {canReplace ? (
           b.candidates.map((n, i) => (
             <button
               data-move={"event" + i}
+              disabled={isVisiting}
               onClick={() => act("event" + i)}
               key={i}
               aria-pressed={b.pick === i}
             >
               <Fruit />
-              {active === 0 ? "原有" : n > 0 ? "收到" : "送出"}{" "}
+              {b.missing === 0 ? "原有" : n > 0 ? "收到" : "送出"}{" "}
               <b>{Math.abs(n)}</b>
             </button>
           ))
@@ -506,10 +665,6 @@ function Detective({
             {isVisiting ? (
               <>
                 <Sparkles /> {title}
-              </>
-            ) : b.pick >= 0 && !b.miss ? (
-              <>
-                <Play /> 点播放，检查线索
               </>
             ) : (
               <>

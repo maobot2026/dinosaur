@@ -11,7 +11,14 @@ import {
   LifeBuoy,
   Anchor,
 } from "lucide-react";
-import { useRef, type CSSProperties, type PointerEvent } from "react";
+import { toySound } from "../sound";
+import {
+  useRef,
+  useState,
+  useLayoutEffect,
+  type CSSProperties,
+  type PointerEvent,
+} from "react";
 import { art } from "../catalog";
 import { defineToy, type ToyProps } from "./types";
 import {
@@ -21,6 +28,8 @@ import {
   total,
   type Load,
 } from "./HarborRules";
+import { landFrom, animateScene } from "./transfer";
+import { useTrail } from "./useTrail";
 import "./harbor.css";
 
 const vars = (v: Record<string, string | number>) => v as CSSProperties;
@@ -62,7 +71,7 @@ function GemChoice({
   id: number;
   used: boolean;
   guideOn: boolean;
-  act: (move: string) => void;
+  act: (move: string, origin?: DOMRect) => void;
   side: number;
 }) {
   const start = useRef<{ x: number; y: number; dragged: boolean } | undefined>(
@@ -100,6 +109,7 @@ function GemChoice({
         clear(e.currentTarget);
       }}
       onPointerUp={(e) => {
+        const origin = e.currentTarget.getBoundingClientRect();
         clear(e.currentTarget);
         if (!start.current?.dragged) return;
         const root = e.currentTarget
@@ -113,7 +123,7 @@ function GemChoice({
           ) <
             root.width * 0.24
         )
-          act(move);
+          act(move, origin);
       }}
       onClick={(e) => {
         if (!e.detail || !start.current?.dragged) act(move);
@@ -131,16 +141,41 @@ function GemChoice({
 
 function BalanceScene({
   board: b,
+  moves,
   act,
   buddy,
   help,
   reduced,
 }: SceneProps<typeof balancePlay>) {
+  const scale = useRef<HTMLDivElement>(null);
+  const transferred = useRef<{ from: DOMRect; to: string } | undefined>(
+    undefined,
+  );
+  function placeGem(op: string, origin?: DOMRect) {
+    const n = Number(op.at(-1));
+    const rack = '[data-move="' + op + '"]',
+      tray = '[data-gem="' + n + '"]';
+    const used = b.selected.includes(n);
+    const from =
+      origin ??
+      scale.current?.querySelector(used ? tray : rack)?.getBoundingClientRect();
+    if (from && !reduced)
+      transferred.current = { from, to: used ? rack : tray };
+    act(op);
+  }
+  useLayoutEffect(() => {
+    const flight = transferred.current;
+    if (!flight) return;
+    transferred.current = undefined;
+    const slot = scale.current?.querySelector<HTMLElement>(flight.to);
+    if (slot) landFrom(slot, flight.from);
+  }, [moves]);
   const tilt = Math.max(-1, Math.min(1, (b.right - b.left) / 6));
   const angle = tilt * 10;
   const pair = !b.removed;
   return (
     <div
+      ref={scale}
       className={
         "hb-scene hb-scale" +
         (reduced ? " hb-still" : "") +
@@ -181,7 +216,8 @@ function BalanceScene({
                     <button
                       key={j}
                       aria-label={"取下" + b.stones[j] + "点水晶"}
-                      onClick={() => act("gem" + j)}
+                      data-gem={j}
+                      onClick={() => placeGem("gem" + j)}
                     >
                       <Crystal
                         number={b.stones[j]}
@@ -240,7 +276,7 @@ function BalanceScene({
               id={i}
               used={b.selected.includes(i)}
               guideOn={help && b.next === "gem" + i}
-              act={act}
+              act={placeGem}
               side={b.side}
             />
           ))
@@ -261,14 +297,20 @@ function CargoPic({ value }: { value: number }) {
 function CargoStack({
   load,
   grab,
+  projected = false,
 }: {
   load: Load;
-  grab: (type: string) => void;
+  projected?: boolean;
+  grab: (type: string, index?: number) => void;
 }) {
   return (
-    <div className="hb-stack">
+    <div
+      className={"hb-stack" + (projected ? " hb-projection" : "")}
+      inert={projected}
+      aria-hidden={projected}
+    >
       {Array.from({ length: load.boxes }, (_, i) => (
-        <button key={i} aria-label="吊起整箱" onClick={() => grab("box")}>
+        <button key={i} aria-label="吊起整箱" onClick={() => grab("box", i)}>
           <CargoPic value={10} />
         </button>
       ))}
@@ -292,6 +334,58 @@ const grabChoices = [
   ["three", 3],
   ["one", 1],
 ] as const;
+// Animate exactly ten real pieces into the new crate, or show them spreading
+// out from the old one. Both layouts coexist until the exchange is complete.
+function exchangeTen(berth: HTMLElement, packing: boolean, done: () => void) {
+  const before = berth.querySelector<HTMLElement>(".hb-stack")!;
+  const after = berth.querySelector<HTMLElement>(".hb-projection")!;
+  const box = Array.from(
+    (packing ? after : before).querySelectorAll<HTMLElement>(".hb-crate"),
+  ).at(-1)!;
+  const crate = box.getBoundingClientRect();
+  const pieces = Array.from(
+    (packing ? before : after).querySelectorAll<HTMLElement>(".hb-loose img"),
+  )
+    .slice(-10)
+    .map((piece) => {
+      const pos = piece.getBoundingClientRect();
+      return {
+        piece,
+        x: crate.left + crate.width / 2 - pos.left - pos.width / 2,
+        y: crate.top + crate.height / 2 - pos.top - pos.height / 2,
+      };
+    });
+  const duration = 940;
+  const cancel = animateScene(berth, duration, (elapsed) => {
+    const t = packing ? elapsed : duration - elapsed;
+    box.style.visibility = "visible";
+    box.style.scale = String(Math.min(1, Math.max(0, (t - 220) / 470)));
+    pieces.forEach(({ piece, x, y }, i) => {
+      const p = Math.min(1, Math.max(0, (t - i * 56) / 415));
+      piece.style.visibility = "visible";
+      piece.style.translate = `${x * p}px ${y * p - 60 * Math.sin(p * Math.PI)}px`;
+      piece.style.scale = String((1 - p) * (1 + 1.4 * p));
+    });
+    if (elapsed === duration) done();
+  });
+  return () => {
+    cancel();
+    for (const node of [box, ...pieces.map((p) => p.piece)]) {
+      for (const key of ["visibility", "translate", "scale"])
+        node.style.removeProperty(key);
+    }
+  };
+}
+type Lift = {
+  bundle?: "pack" | "split";
+  key: string;
+  side: number;
+  from: number;
+  size: number;
+  drop: boolean;
+  projected: Load;
+  pickupIndex?: number;
+};
 function CraneScene({
   board: b,
   help,
@@ -299,38 +393,190 @@ function CraneScene({
   buddy,
   reduced,
   moves,
+  round,
+  muted,
 }: SceneProps<typeof cranePlay>) {
   const label = ["码头", "小船"];
-  const action = moves.at(-1) ?? "";
-  const dropping = action.startsWith("drop");
-  const dragging = useRef(false);
-  const cab = useRef<HTMLDivElement>(null);
-  function moveCab(e: PointerEvent) {
-    if (!dragging.current || !cab.current) return;
-    const rect = cab.current.parentElement!.getBoundingClientRect();
-    const x = Math.max(
-      22,
-      Math.min(78, (100 * (e.clientX - rect.left)) / rect.width),
+  const yard = useRef<HTMLDivElement>(null);
+  const commit = useRef(act);
+  useLayoutEffect(() => {
+    commit.current = act;
+  }, [act]);
+  const [lift, begin] = useState<Lift>();
+  const [park, move] = useState(b.at ? 0.68 : 0.25);
+  const [position, setPose] = useState({
+    x: park,
+    extension: 0,
+    scale: 1,
+    phase: "ready",
+  });
+  const dragging = useRef<{ x: number; home: number } | undefined>(undefined);
+  const busy = !!lift;
+  function operate(key: string, pickupIndex?: number, from = park) {
+    if (busy || b.solved || !b.choices.includes(key)) return;
+    const side = Number(key.at(-1));
+    if (reduced) {
+      act(key);
+      move(side ? 0.68 : 0.25);
+      return;
+    }
+    const future = cranePlay(round, [...moves, key]);
+    const bundle = key.startsWith("pack")
+      ? "pack"
+      : key.startsWith("split")
+        ? "split"
+        : undefined;
+    if (!muted && !bundle) toySound("crane", "winch");
+    begin({
+      key,
+      side,
+      from,
+      bundle,
+      size: b.held || future.held,
+      drop: !!b.held,
+      projected: future.piles[side],
+      pickupIndex,
+    });
+  }
+  // Measure the actual pickup pile or the future landing slot. Moving the
+  // stock and committing the answer happen together at contact, never on tap.
+  useLayoutEffect(() => {
+    const root = yard.current;
+    if (!lift || !root) return;
+    const berth = root.querySelectorAll<HTMLElement>(".hb-berth")[lift.side];
+    if (lift.bundle)
+      return exchangeTen(berth, lift.bundle === "pack", () => {
+        commit.current(lift.key);
+        begin(undefined);
+      });
+    const stack = berth.querySelector<HTMLElement>(
+      lift.drop ? ".hb-projection" : ".hb-stack",
+    )!;
+    const boxes = stack.querySelectorAll<HTMLElement>(".hb-crate");
+    const pieces =
+      lift.size === 10
+        ? [boxes[lift.pickupIndex ?? boxes.length - 1]]
+        : Array.from(
+            stack.querySelectorAll<HTMLElement>(".hb-loose img"),
+          ).slice(-lift.size);
+    const rect = root.getBoundingClientRect();
+    const bounds = pieces.map((n) => n.getBoundingClientRect());
+    const xMin = Math.min(...bounds.map((a) => a.left)),
+      xMax = Math.max(...bounds.map((a) => a.right));
+    const yMin = Math.min(...bounds.map((a) => a.top)),
+      yMax = Math.max(...bounds.map((a) => a.bottom));
+    const center = ((xMin + xMax) / 2 - rect.x) / rect.width;
+    const to = Math.max(0.1, Math.min(0.9, center));
+    const size = Math.min(rect.width * 0.125, rect.height * 0.112);
+    const fit = Math.max(0.52, Math.min(1, (yMax - yMin) / size));
+    const rest = 0.267;
+    const slack = Math.max(
+      0,
+      ((yMin + yMax) / 2 - rect.top - (size * fit) / 2) / rect.height -
+        rest -
+        0.042,
     );
-    cab.current.style.left = x + "%";
-    cab.current.style.transition = "none";
+    const across = Math.abs(to - lift.from) * 1050,
+      contact = across + 505,
+      returnAt = contact + 115,
+      end = returnAt + 480;
+    const ease = (n: number) =>
+      0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, n)));
+    let attached = false;
+    setPose({ x: lift.from, extension: 0, scale: 1, phase: "travel" });
+    return animateScene(root, end, (elapsed) => {
+      const horizontal = ease(elapsed / Math.max(1, across));
+      const down =
+        ease((elapsed - across) / 505) - ease((elapsed - returnAt) / 480);
+      if (elapsed >= contact && !attached) {
+        attached = true;
+        commit.current(lift.key);
+      }
+      if (elapsed >= end) {
+        move(to);
+        begin(undefined);
+        return;
+      }
+      setPose({
+        x: lift.from + (to - lift.from) * horizontal,
+        extension: slack * down,
+        scale: 1 - (1 - fit) * down,
+        phase:
+          elapsed < across
+            ? "travel"
+            : elapsed < contact
+              ? "lower"
+              : elapsed < returnAt
+                ? "contact"
+                : "raise",
+      });
+    });
+  }, [lift]);
+  function moveCab(e: PointerEvent) {
+    if (!dragging.current || !yard.current || busy) return;
+    const rect = yard.current.getBoundingClientRect();
+    const x = Math.max(
+      0.12,
+      Math.min(
+        0.88,
+        dragging.current.home + (e.clientX - dragging.current.x) / rect.width,
+      ),
+    );
+    move(x);
     return x;
   }
-  function release() {
-    dragging.current = false;
-    if (cab.current) {
-      cab.current.style.removeProperty("left");
-      cab.current.style.removeProperty("transition");
-    }
-  }
+  const nextSide = Number(b.next.at(-1));
+  const holding = b.held > 0;
+  const amount = Math.abs(total(b.piles[1]) - b.target);
+  const swap = b.next.startsWith("pack") || b.next.startsWith("split");
+  const beforeLift = total(b.piles[1]) + (b.at === 1 ? b.held : 0);
+  const needed = b.at === 1 ? beforeLift - b.target : b.target - beforeLift;
+  const tip = b.solved
+    ? "齐啦！"
+    : lift?.bundle
+      ? lift.bundle === "pack"
+        ? "10 颗装成 1 箱"
+        : "1 箱拆成 10 颗"
+      : lift
+        ? position.phase === "raise"
+          ? lift.drop
+            ? "收钩"
+            : "提起来"
+          : position.phase === "travel"
+            ? "移动吊钩"
+            : lift.drop
+              ? "放下"
+              : "下钩"
+        : holding
+          ? b.at === nextSide
+            ? needed > 0 && b.held > needed
+              ? `多吊了 ${b.held - needed} 颗，放回去`
+              : "放回去"
+            : nextSide
+              ? "放上船"
+              : "放到岸上"
+          : b.next.startsWith("pack")
+            ? "十颗装一箱"
+            : b.next.startsWith("split")
+              ? "先拆箱"
+              : nextSide
+                ? "从船上吊起"
+                : "从码头吊起";
   return (
     <div
+      ref={yard}
       className={
         "hb-scene hb-yard" +
         (reduced ? " hb-still" : "") +
         (b.solved ? " hb-success" : "")
       }
-      style={vars({ "--pos": b.at ? "75%" : "25%" })}
+      aria-busy={busy}
+      data-phase={lift?.bundle ?? (lift ? position.phase : "ready")}
+      style={vars({
+        "--pos": (busy && !lift.bundle ? position.x : park) * 100 + "%",
+        "--cable": 8.7 + (busy ? position.extension : 0) * 100 + "cqh",
+        "--fit": busy ? position.scale : 1,
+      })}
     >
       <div className="hb-sea">
         <i />
@@ -345,51 +591,65 @@ function CraneScene({
       </div>
       <div className="hb-mast" />
       <div className="hb-girder" />
-      <div className="hb-hut" ref={cab}>
+      <div className="hb-hut">
         <div className="hb-window">
           <img alt="" src={art("dino" + buddy)} />
         </div>
-        <div
-          key={moves.length}
-          className={
-            "hb-cable" + (dropping ? " hb-dropping" : b.held ? " hb-hoist" : "")
-          }
-        >
+        <div className="hb-cable">
           <div className="hb-hook">
             <i />
           </div>
-          {(b.held > 0 || dropping) && (
+          {holding && (
             <span
-              className={"hb-slung" + (dropping ? " hb-vanish" : "")}
+              className="hb-slung"
               onPointerDown={(e) => {
-                if (!b.held) return;
-                dragging.current = true;
+                if (busy || !e.isPrimary) return;
+                dragging.current = { x: e.clientX, home: park };
                 e.currentTarget.setPointerCapture(e.pointerId);
               }}
               onPointerMove={moveCab}
-              onPointerCancel={release}
+              onPointerCancel={() => {
+                if (dragging.current) move(dragging.current.home);
+                dragging.current = undefined;
+              }}
               onPointerUp={(e) => {
+                const drag = dragging.current;
+                if (!drag) return;
                 const x = moveCab(e);
-                release();
-                if (x === undefined) return;
-                const key = "drop" + (x > 50 ? 1 : 0);
-                if (b.choices.includes(key)) act(key);
+                dragging.current = undefined;
+                const key = "drop" + Number((x ?? park) > 0.5);
+                if (
+                  x !== undefined &&
+                  Math.abs(e.clientX - drag.x) > 15 &&
+                  b.choices.includes(key)
+                )
+                  operate(key, undefined, x);
+                else move(drag.home);
               }}
             >
-              <CargoPic value={b.held || b.prev.held} />
+              {b.held === 10 ? (
+                <CargoPic value={10} />
+              ) : (
+                <span className="hb-sling">
+                  {Array.from({ length: b.held }, (_, j) => (
+                    <img key={j} alt="" src={art("diamond")} />
+                  ))}
+                  <b>{b.held}</b>
+                </span>
+              )}
             </span>
           )}
         </div>
       </div>
       {b.piles.map((p, i) => {
         const pack = p.loose >= 10 ? "pack" : "split";
-        const canDrop = b.choices.includes("drop" + i);
-        const canSwap = b.choices.includes(pack + i);
-        const name = label[i];
-        const held = b.held > 0;
+        const canDrop = b.choices.includes("drop" + i),
+          canSwap = b.choices.includes(pack + i);
+        const name = label[i],
+          focus = i === nextSide && !busy && !b.solved;
         return (
           <div
-            className="hb-berth"
+            className={"hb-berth" + (focus ? " hb-destination" : "")}
             key={i}
             style={vars({
               left: i === 0 ? "0%" : "50%",
@@ -402,33 +662,34 @@ function CraneScene({
               )}
               <CargoStack
                 load={p}
-                grab={(op) => {
-                  if (!held) act(op + i);
+                grab={(op, index) => {
+                  if (!holding) operate(op + i, index);
                 }}
               />
-              {held && (
+              {(lift?.drop || lift?.bundle) && lift.side === i && (
+                <CargoStack projected load={lift.projected} grab={() => {}} />
+              )}
+              {holding && (
                 <button
-                  disabled={!canDrop}
+                  disabled={busy || !canDrop}
                   className="hb-clickplace"
                   aria-label={"放到" + name}
-                  onClick={() => act("drop" + i)}
+                  onClick={() => operate("drop" + i)}
                 />
               )}
             </div>
             <div className={"hb-rail" + (i === 1 ? " hb-ship-rail" : "")}>
               <div className="hb-cargo-count">
                 {i === 1 ? <Anchor /> : <LifeBuoy />}
-                {name} <b>{total(p)}</b> 颗
+                {name}
+                <b key={total(p)}>{total(p)}</b>颗
               </div>
-              {held ? (
+              {holding ? (
                 <button
-                  className={
-                    "hb-action hb-place" +
-                    guide(b.next === "drop" + i && canDrop)
-                  }
-                  disabled={!canDrop}
+                  className={"hb-action hb-place" + guide(focus && canDrop)}
+                  disabled={busy || !canDrop}
                   data-move={"drop" + i}
-                  onClick={() => act("drop" + i)}
+                  onClick={() => operate("drop" + i)}
                 >
                   <ArrowDown />
                   {b.at === i ? "放回" : i ? "放上船" : "放到岸上"}
@@ -442,10 +703,11 @@ function CraneScene({
                         <button
                           key={key}
                           data-move={op}
+                          data-demonstrate={op === b.next || undefined}
                           aria-label={name + "吊起" + n + "颗"}
-                          disabled={!b.choices.includes(op)}
+                          disabled={busy || !b.choices.includes(op)}
                           className={guide(help && b.next === op)}
-                          onClick={() => act(op)}
+                          onClick={() => operate(op)}
                         >
                           <CargoPic value={n} />
                         </button>
@@ -455,11 +717,12 @@ function CraneScene({
                   <button
                     className={
                       "hb-action hb-press" +
-                      guide(canSwap && b.next === pack + i)
+                      guide(focus && canSwap && b.next === pack + i)
                     }
-                    disabled={!canSwap}
+                    disabled={busy || !canSwap}
                     data-move={pack + i}
-                    onClick={() => act(pack + i)}
+                    data-demonstrate={pack + i === b.next || undefined}
+                    onClick={() => operate(pack + i)}
                   >
                     {pack === "pack" ? <PackageCheck /> : <PackageOpen />}
                     {pack === "pack" ? "打包" : "拆箱"}
@@ -471,29 +734,21 @@ function CraneScene({
           </div>
         );
       })}
-      <div className="hb-crane-tip">
-        {b.held ? (
-          <>
-            <ArrowDown /> 选落点
-          </>
-        ) : b.next.startsWith("pack") ? (
-          <>
-            <PackageCheck /> 打包
-          </>
-        ) : b.next.startsWith("split") ? (
-          <>
-            <PackageOpen /> 拆箱
-          </>
-        ) : (
-          <>
-            <ArrowDown /> 选货物
-          </>
+      <div
+        className={"hb-crane-tip" + (!busy && !b.solved ? " hb-aim" : "")}
+        style={vars({ "--target": nextSide ? "74%" : "26%" })}
+      >
+        {!busy && !b.solved && <ArrowDown />}
+        {tip}
+        {!holding && !busy && !swap && !b.solved && (
+          <b>
+            {nextSide ? "还要卸" : "还要装"} {amount} 颗
+          </b>
         )}
       </div>
     </div>
   );
 }
-
 function WaterScene({
   board: b,
   help,
@@ -504,6 +759,15 @@ function WaterScene({
   round,
 }: SceneProps<typeof waterPlay>) {
   const source = b.source;
+  const { marked, bind } = useTrail(
+    "tank",
+    (path, i) =>
+      path.length === 0
+        ? source === -1 && b.fill[i] > 0
+        : b.fill[i] < b.capacity[i],
+    act,
+    true,
+  );
   const flow = b.last;
   const guideNext = help || (round.step === 0 && moves.length === 0);
   const tanks = b.fill.length;
@@ -559,7 +823,8 @@ function WaterScene({
               (ok ? " hb-full" : "") +
               guide(guideNext && b.next === "tank" + i)
             }
-            onClick={() => act("tank" + i)}
+            data-trail={marked.includes(i) || undefined}
+            {...bind(i)}
             style={vars({
               left: 50 + (i - (tanks - 1) * 0.5) * space + "%",
               "--depth": (n / cap) * 100 + "%",
@@ -594,6 +859,15 @@ function WaterScene({
               {n}
               {ok && <Check />}
             </span>
+            {flow && (flow.i === i || flow.j === i) && (
+              <span
+                key={"diff" + moves.length}
+                className={"hb-transfer " + (flow.i === i ? "out" : "in")}
+              >
+                {flow.i === i ? "−" : "+"}
+                {flow.amount}
+              </span>
+            )}
             <span className="hb-tap">
               <LifeBuoy />
             </span>

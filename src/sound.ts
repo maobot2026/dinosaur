@@ -160,7 +160,11 @@ export function music(enabled: boolean, zone: number) {
 // Short, touch-triggered mechanical and musical cues. Keep speech unobscured.
 export function toySound(name: string, action: string) {
   const v = speaking ? 0.024 : 0.06;
-  if (action === "whistle") {
+  if (action === "winch") {
+    [160, 197, 239, 270].forEach((f, i) =>
+      note(f, 0.055 * i, 0.14, v * 0.6, "triangle"),
+    );
+  } else if (action === "whistle") {
     [660, 990].forEach((f) => {
       note(f, 0, 0.42, v, "triangle");
       note(f, 0.26, 0.6, v, "triangle");

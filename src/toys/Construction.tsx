@@ -2,6 +2,7 @@ import {
   useState,
   useRef,
   useId,
+  useLayoutEffect,
   type CSSProperties,
   type PointerEvent,
 } from "react";
@@ -19,12 +20,15 @@ import { art } from "../catalog";
 import { defineToy, type ToyProps } from "./types";
 import {
   playBridge,
+  neighbors,
   playDig,
   playJump,
   type BridgeBoard,
   type DigBoard,
   type JumpBoard,
 } from "./ConstructionLogic";
+import { landFrom } from "./transfer";
+import { useTrail } from "./useTrail";
 import "./construction.css";
 
 const style = (s: Record<string, string | number>) => s as CSSProperties;
@@ -120,13 +124,42 @@ function Truck({ buddy }: { buddy: number }) {
   );
 }
 
-function Bridge({ board: b, act, buddy, help }: ToyProps<BridgeBoard>) {
+function Bridge({
+  board: b,
+  act,
+  buddy,
+  help,
+  reduced,
+  moves,
+}: ToyProps<BridgeBoard>) {
   const rect = useRef<HTMLDivElement>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
   const skipClick = useRef(false);
   const [drag, setDrag] = useState<{ i: number; x: number; y: number } | null>(
     null,
   );
+  const previous = useRef<DOMRect | undefined>(undefined);
+  function place(action: string, element?: Element | null) {
+    previous.current = element?.getBoundingClientRect();
+    act(action);
+  }
+  useLayoutEffect(() => {
+    const boards = rect.current?.querySelectorAll<HTMLElement>(".ct-laid");
+    if (previous.current && boards?.length && b.saw === -1 && !reduced)
+      landFrom(boards[boards.length - 1], previous.current);
+    previous.current = undefined;
+  }, [moves]);
+  const [preview, aim] = useState<number>();
+  const blade = preview ?? b.blade;
+  function moveSaw(e: PointerEvent<HTMLDivElement>) {
+    const { x, width } = e.currentTarget.getBoundingClientRect();
+    const mark = Math.max(
+      1,
+      Math.min(b.limit, Math.round(((e.clientX - x) * b.slots[b.saw]) / width)),
+    );
+    aim(mark);
+    return mark;
+  }
   const total = b.marks.at(-1)! - b.marks[0];
   const x = (n: number) => 14 + (72 * (n - b.marks[0])) / total;
   const atEnd = b.position === b.next;
@@ -151,13 +184,16 @@ function Bridge({ board: b, act, buddy, help }: ToyProps<BridgeBoard>) {
       e.clientY >= box.top &&
       e.clientY <= box.top + box.height * 0.61
     ) {
-      act("wood" + i);
+      place("wood" + i, e.currentTarget);
     }
     setDrag(null);
     start.current = null;
   }
   return (
-    <div className="ct-stage ct-bridge" ref={rect}>
+    <div
+      className={"ct-stage ct-bridge" + (b.truck ? " ct-crossing" : "")}
+      ref={rect}
+    >
       <div className="ct-rapids" />
       <div className="ct-shore ct-left">
         <Rock bank />
@@ -259,7 +295,8 @@ function Bridge({ board: b, act, buddy, help }: ToyProps<BridgeBoard>) {
                     start.current = null;
                   }}
                   onClick={(e) => {
-                    if (!skipClick.current || !e.detail) act("wood" + i);
+                    if (!skipClick.current || !e.detail)
+                      place("wood" + i, e.currentTarget);
                   }}
                 >
                   <b>{n}</b>
@@ -291,13 +328,28 @@ function Bridge({ board: b, act, buddy, help }: ToyProps<BridgeBoard>) {
             </button>
             <div
               className="ct-board ct-timber"
+              onPointerDown={(e) => {
+                if (!e.isPrimary || e.button !== 0) return;
+                e.currentTarget.setPointerCapture(e.pointerId);
+                moveSaw(e);
+              }}
+              onPointerMove={(e) => {
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) moveSaw(e);
+              }}
+              onPointerCancel={() => aim(undefined)}
+              onPointerUp={(e) => {
+                if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+                const mark = moveSaw(e);
+                aim(undefined);
+                if (mark !== b.blade) act("blade" + mark);
+              }}
               style={style({ "--unit": pc(100 / b.slots[b.saw]) })}
             >
-              <b style={{ width: pc((b.blade * 100) / b.slots[b.saw]) }}>
-                {b.blade}
+              <b style={{ width: pc((blade * 100) / b.slots[b.saw]) }}>
+                {blade}
               </b>
-              <span>{b.slots[b.saw] - b.blade}</span>
-              <i style={{ left: pc((b.blade * 100) / b.slots[b.saw]) }}>
+              <span>{b.slots[b.saw] - blade}</span>
+              <i style={{ left: pc((blade * 100) / b.slots[b.saw]) }}>
                 <Scissors />
               </i>
             </div>
@@ -314,7 +366,9 @@ function Bridge({ board: b, act, buddy, help }: ToyProps<BridgeBoard>) {
           <button
             data-move="cut"
             className={"ct-control ct-positive" + guide("cut")}
-            onClick={() => act("cut")}
+            onClick={() =>
+              place("cut", rect.current?.querySelector(".ct-timber b"))
+            }
           >
             <Scissors />
             锯下 {b.blade} 米
@@ -389,6 +443,22 @@ function Excavator({ buddy }: { buddy: number }) {
   );
 }
 function Dig({ board: b, act, buddy, help }: ToyProps<DigBoard>) {
+  const remaining = (path: number[]) =>
+    b.energy - path.reduce((sum, i) => sum + b.cells[i], 0);
+  const { marked, bind } = useTrail(
+    "dig",
+    (path, i) =>
+      !b.open.includes(i) &&
+      !!b.cells[i] &&
+      b.cells[i] <= remaining(path) &&
+      (path.length === 0
+        ? b.adjacent.includes(i)
+        : neighbors(path.at(-1)!, b.cols, b.cells.length).includes(i)) &&
+      !b.fossils.every((id) => b.open.includes(id) || path.includes(id)),
+    act,
+  );
+  const charge = remaining(marked);
+  const location = marked.at(-1) ?? b.position;
   const recovered = b.fossils.filter((i) => b.open.includes(i));
   return (
     <div className="ct-stage ct-dig">
@@ -398,10 +468,10 @@ function Dig({ board: b, act, buddy, help }: ToyProps<DigBoard>) {
           <Zap fill="currentColor" />
           <div>
             <span
-              style={{ width: pc(Math.min(100, (100 * b.energy) / b.initial)) }}
+              style={{ width: pc(Math.min(100, (100 * charge) / b.initial)) }}
             />
           </div>
-          <strong>{b.energy}</strong>
+          <strong>{charge}</strong>
         </div>
         <div className="ct-fossils">
           {b.fossils.map((i) => (
@@ -434,20 +504,25 @@ function Dig({ board: b, act, buddy, help }: ToyProps<DigBoard>) {
               type="button"
               key={i}
               aria-label={
-                open
-                  ? "通道"
-                  : bone
-                    ? `化石，消耗${n}`
-                    : n === 0
-                      ? "岩石"
-                      : n < 0
-                        ? "补充五点电"
-                        : `挖掘，消耗${n}`
+                i === b.position
+                  ? "拖动挖掘机，挖开亮着的泥块"
+                  : open
+                    ? "通道"
+                    : bone
+                      ? `化石，消耗${n}`
+                      : n === 0
+                        ? "岩石"
+                        : n < 0
+                          ? "补充五点电"
+                          : `挖掘，消耗${n}`
               }
               className={`ct-cube ${kind} ${near ? "near" : ""} ${help && i === b.suggestion ? "ct-help" : ""} ${b.blocked === i ? "ct-shake" : ""}`}
-              disabled={!near || b.solved || i === b.blocked}
+              disabled={
+                (!near && i !== b.position) || b.solved || i === b.blocked
+              }
               data-move={"dig" + i}
-              onClick={() => act("dig" + i)}
+              data-trail={marked.includes(i) || undefined}
+              {...bind(i, i === b.position)}
             >
               {open ? (
                 <>
@@ -473,11 +548,23 @@ function Dig({ board: b, act, buddy, help }: ToyProps<DigBoard>) {
         <div
           className="ct-rig"
           style={{
-            left: pc((100 * (b.position % b.cols)) / b.cols),
-            top: pc((100 * Math.floor(b.position / b.cols)) / b.rows),
+            left: pc((100 * (location % b.cols)) / b.cols),
+            top: pc((100 * Math.floor(location / b.cols)) / b.rows),
           }}
         >
           <Excavator buddy={buddy} />
+          {!marked.length && b.open.length > 1 && (
+            <span
+              key={b.open.length}
+              className={
+                "ct-cost" + (b.cells[b.position] < 0 ? " recharge" : "")
+              }
+            >
+              {b.cells[b.position] < 0 ? "+" : "−"}
+              {Math.abs(b.cells[b.position])}
+              <Zap fill="currentColor" />
+            </span>
+          )}
         </div>
       </div>
     </div>
@@ -569,6 +656,21 @@ function Jump({
           {n !== b.pos && n !== b.goalPost && i > 0 && <i />}
         </div>
       ))}
+      {!b.solved && (
+        <div
+          aria-hidden
+          className="ct-aim"
+          key={power}
+          style={{ left: pc(Math.min(95, x(b.pos + power))) }}
+        />
+      )}
+      {flying && !miss && (
+        <div
+          className="ct-impact"
+          key={moves.length + "land"}
+          style={{ left: pc(to) }}
+        />
+      )}
       {miss && (
         <span
           key={moves.length + "leaf"}

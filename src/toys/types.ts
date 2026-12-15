@@ -21,8 +21,8 @@ export type ToyProps<T extends Board> = {
   round: Round;
   board: T;
   moves: string[];
-  act: (move: string) => void;
-  travel: { current: number }; // fractional distance into the current train ride
+  act: (move: string, ...more: string[]) => void;
+  travel: { current: number }; // camera position in screen widths
   buddy: number;
   help: boolean; // contextual hint requested, highlight relevant object
   muted: boolean;

@@ -30,6 +30,9 @@ export type Run = {
 };
 export type Journal = {
   version: 2;
+  retained?: number[];
+  // Only set on a separate, in-memory parent trial. Never restored from storage.
+  trial?: true;
   done: number[];
   active: number;
   runs: Record<number, Run>;
@@ -67,8 +70,8 @@ function valid(run: Run) {
     [0, 1, 2].includes(run.step)
   );
 }
-export function load(storage?: Storage): Journal {
-  const out: Journal = {
+function blankJournal(): Journal {
+  return {
     version: 2,
     done: [],
     active: 0,
@@ -81,6 +84,31 @@ export function load(storage?: Storage): Journal {
     voice: true,
     old: { buddies: [], buildings: [], rounds: 0, best: 0 },
   };
+}
+export type ResetKind = "levels" | "records" | "all";
+export function resetProgress(save: Journal, kind: ResetKind): Journal {
+  if (kind === "records")
+    return { ...save, history: [], old: { ...save.old, rounds: 0, best: 0 } };
+  const fresh = { ...blankJournal(), music: save.music, voice: save.voice };
+  if (kind === "all") return fresh;
+  return {
+    ...fresh,
+    retained: collection(save),
+    buddy: save.buddy,
+    history: save.history,
+    old: save.old,
+  };
+}
+export function trialJournal(save: Journal): Journal {
+  return {
+    ...resetProgress(save, "all"),
+    trial: true,
+    buddy: save.buddy,
+    retained: collection(save),
+  };
+}
+export function load(storage?: Storage): Journal {
+  const out = blankJournal();
   try {
     const db = storage ?? localStorage;
     const data = JSON.parse(db.getItem(KEY) ?? "null");
@@ -114,6 +142,7 @@ export function load(storage?: Storage): Journal {
         : [];
       out.music = data.music !== false;
       out.voice = data.voice !== false;
+      if (Array.isArray(data.retained)) out.retained = list(data.retained, 12);
       out.buddy = collection(out).includes(data.buddy) ? data.buddy : 0;
       for (let i = 0; i <= 20; i++)
         if (valid(data.runs?.[i])) out.runs[i] = data.runs[i];
@@ -134,7 +163,8 @@ export function load(storage?: Storage): Journal {
   return out;
 }
 export const completed = (s: Journal) => s.done.filter((i) => i < 20).length;
-export const bonusOpen = (s: Journal) => s.gems.length > 0 || completed(s) >= 4;
+export const bonusOpen = (s: Journal) =>
+  !!s.trial || s.gems.length > 0 || completed(s) >= 4;
 export const collection = (s: Journal) => {
   const n = completed(s);
   const earned = [1, 3, 5, 7, 9, 11, 13, 15, 17, 20].filter(
@@ -143,6 +173,7 @@ export const collection = (s: Journal) => {
   return [
     ...new Set([
       ...Array.from({ length: 2 + earned }, (_, i) => i),
+      ...(s.retained ?? []),
       ...s.old.buddies,
     ]),
   ];
@@ -182,7 +213,7 @@ function fresh(s: Journal, level: number, step: number): Run {
     extra: false,
   };
 }
-export function openLevel(s: Journal, level: number) {
+export function openLevel(s: Journal, level: number, trialStep?: number) {
   if (
     level < 0 ||
     level > 20 ||
@@ -194,7 +225,13 @@ export function openLevel(s: Journal, level: number) {
   return {
     ...s,
     active: level,
-    runs: { ...s.runs, [level]: s.runs[level] ?? fresh(s, level, 0) },
+    runs: {
+      ...s.runs,
+      [level]:
+        s.trial && trialStep !== undefined
+          ? fresh(s, level, trialStep)
+          : (s.runs[level] ?? fresh(s, level, 0)),
+    },
   };
 }
 export function update(s: Journal, patch: Partial<Run>): Journal {
