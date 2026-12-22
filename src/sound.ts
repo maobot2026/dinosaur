@@ -50,7 +50,13 @@ function loadPack(context: AudioContext, name: string) {
   return buffer;
 }
 
-async function narrate(context: AudioContext, current: number, keys: string[]) {
+async function narrate(
+  context: AudioContext,
+  current: number,
+  keys: string[],
+  gap = 0.15,
+  complete?: () => void,
+) {
   const clips = await Promise.all(
     keys.map(async (key) => {
       const [file, start, duration] = cues[key];
@@ -72,14 +78,41 @@ async function narrate(context: AudioContext, current: number, keys: string[]) {
     source.onended = () => {
       sources.delete(source);
       source.disconnect();
-      if (current === token && !sources.size) speaking = false;
+      if (current === token && !sources.size) {
+        speaking = false;
+        complete?.();
+      }
     };
     source.start(when, start / 1000, duration / 1000);
     sources.add(source);
-    when += duration / 1000 + 0.15;
+    when += duration / 1000 + gap;
   }
 }
 
+export function playSequence(
+  keys: string[],
+  gap: number,
+  complete: () => void,
+  failed: () => void,
+) {
+  silence();
+  wake();
+  const current = token;
+  if (!ctx || ctx.state === "closed" || !keys.length || document.hidden) {
+    failed();
+    return;
+  }
+  const audio = ctx;
+  void audio
+    .resume()
+    .then(() => narrate(audio, current, keys, gap, complete))
+    .catch(() => {
+      if (current === token) {
+        silence();
+        failed();
+      }
+    });
+}
 export function read(...keys: string[]) {
   silence();
   wake();

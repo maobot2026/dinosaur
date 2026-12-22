@@ -17,13 +17,14 @@ import { music, silence, sound, wake } from "./sound";
 import Play from "./Play";
 import { advanceToy, enterToy, startStage } from "./toys/adventure";
 import Arcade from "./Arcade";
+import Camp from "./camp/Camp";
 
 export default function App() {
   const [progress, saveProgress] = useState(() => load());
   const [trial, setTrial] = useState<Journal | null>(null);
   const save = trial ?? progress;
   const set = trial ? setTrial : saveProgress;
-  const [view, show] = useState<"map" | "play" | "finish">("map");
+  const [view, show] = useState<"map" | "play" | "finish" | "camp">("map");
   const [panel, open] = useState<Panel>(null);
   const [complete, celebrate] = useState(false);
   const [friend, reveal] = useState<number>();
@@ -39,9 +40,9 @@ export default function App() {
     }
   }, [progress]);
   useEffect(() => {
-    music(save.music, zone);
+    music(view !== "camp" && save.music, zone);
     return () => music(false, zone);
-  }, [save.music, zone]);
+  }, [save.music, zone, view]);
   useEffect(() => {
     const mute = () => {
       if (document.hidden) silence();
@@ -56,6 +57,11 @@ export default function App() {
     silence();
     open(null);
     show("map");
+  }
+  function enterCamp() {
+    silence();
+    open(null);
+    show("camp");
   }
   function toggleTrial() {
     home();
@@ -104,6 +110,17 @@ export default function App() {
           save={save}
           open={open}
           enter={enter}
+          camp={enterCamp}
+          exitTrial={toggleTrial}
+        />
+      )}
+      {view === "camp" && (
+        <Camp
+          save={save}
+          set={set}
+          home={home}
+          settings={() => open("settings")}
+          paused={panel !== null}
           exitTrial={toggleTrial}
         />
       )}
@@ -141,16 +158,19 @@ export default function App() {
           voice={save.voice}
         />
       )}
-      <Effects
-        where={
-          view === "map"
-            ? "map"
-            : view === "finish" || run?.solved || session?.solved
-              ? "win"
-              : "playing"
-        }
-      />
+      {view !== "camp" && (
+        <Effects
+          where={
+            view === "map"
+              ? "map"
+              : view === "finish" || run?.solved || session?.solved
+                ? "win"
+                : "playing"
+          }
+        />
+      )}
       <Panels
+        camp={enterCamp}
         panel={panel}
         open={open}
         save={save}

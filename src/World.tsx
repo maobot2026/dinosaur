@@ -47,6 +47,8 @@ import {
   ProgressManager,
   TrialMenu,
 } from "./ParentControls";
+import { CampReport } from "./camp/Report";
+import { Trophy } from "lucide-react";
 import { read, silence, sound } from "./sound";
 
 export function Effects({ where }: { where: string }) {
@@ -134,6 +136,7 @@ export type Panel =
   | "settings"
   | "report"
   | "prizes"
+  | "campReport"
   | "progress"
   | "resetDone"
   | "trial"
@@ -148,7 +151,8 @@ export function MapScreen({
   open,
   enter,
   exitTrial,
-}: Props & { exitTrial: () => void }) {
+  camp,
+}: Props & { exitTrial: () => void; camp: () => void }) {
   const level = nextLevel(save);
   const current = zoneOf(level);
   const stars =
@@ -289,6 +293,10 @@ export function MapScreen({
         <span>
           {dinos[save.buddy][0]} <Repeat2 size={18} />
         </span>
+      </button>
+      <button className="camp-entry" onClick={camp}>
+        <Trophy />
+        决赛训练营
       </button>
       <button className="primary begin" onClick={() => enter(level)}>
         <Play fill="currentColor" />
@@ -494,7 +502,9 @@ export function Panels({
   change,
   reset,
   toggleTrial,
+  camp,
 }: {
+  camp: () => void;
   reset: (kind: ResetKind) => void;
   toggleTrial: () => void;
   panel: Panel;
@@ -514,7 +524,17 @@ export function Panels({
   if (panel === "trial" && save.trial)
     return (
       <Pop key="trial" title="爸爸试玩" className="trial-panel" close={close}>
+        <button className="cc-parentlink" onClick={camp}>
+          <Trophy />
+          试玩决赛训练营
+        </button>
         <TrialMenu enter={enter} exit={toggleTrial} />
+      </Pop>
+    );
+  if (panel === "campReport" && !save.trial)
+    return (
+      <Pop title="决赛训练报告" className="cc-report" close={close}>
+        <CampReport save={save} change={change} />
       </Pop>
     );
   if (panel === "progress" && !save.trial)
@@ -535,6 +555,10 @@ export function Panels({
     return (
       <Pop title="爸爸观察站" close={close}>
         <ParentActions trial={toggleTrial} manage={() => open("progress")} />
+        <button className="cc-parentlink" onClick={() => open("campReport")}>
+          <Trophy />
+          决赛训练报告与设置
+        </button>
         <Report save={save} />
       </Pop>
     );

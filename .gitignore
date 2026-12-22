@@ -10,3 +10,4 @@ vite.config.d.ts
 test-results/
 playwright-report/
 play/
+/output/pdf/

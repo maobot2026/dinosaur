@@ -13,6 +13,7 @@ import {
 import { validSession, unlocked, type Session } from "./toys/adventure";
 import { legacyIds, relics } from "./catalog";
 
+import { emptyCamp, loadCamp, type CampSave } from "./camp/course";
 export const KEY = "toy-island-v2";
 const OLD_KEY = "dino-rescue-math-save";
 export type Run = {
@@ -31,6 +32,7 @@ export type Run = {
 export type Journal = {
   version: 2;
   retained?: number[];
+  camp?: CampSave;
   // Only set on a separate, in-memory parent trial. Never restored from storage.
   trial?: true;
   done: number[];
@@ -88,11 +90,32 @@ function blankJournal(): Journal {
 export type ResetKind = "levels" | "records" | "all";
 export function resetProgress(save: Journal, kind: ResetKind): Journal {
   if (kind === "records")
-    return { ...save, history: [], old: { ...save.old, rounds: 0, best: 0 } };
-  const fresh = { ...blankJournal(), music: save.music, voice: save.voice };
+    return {
+      ...save,
+      ...(save.camp
+        ? { camp: { ...save.camp, history: [], lastTest: undefined } }
+        : {}),
+      history: [],
+      old: { ...save.old, rounds: 0, best: 0 },
+    };
+  const fresh = {
+    ...blankJournal(),
+    ...(save.camp ? { camp: emptyCamp(save.camp.prefs) } : {}),
+    music: save.music,
+    voice: save.voice,
+  };
   if (kind === "all") return fresh;
   return {
     ...fresh,
+    ...(save.camp
+      ? {
+          camp: {
+            ...emptyCamp(save.camp.prefs),
+            history: save.camp.history,
+            lastTest: save.camp.lastTest,
+          },
+        }
+      : {}),
     retained: collection(save),
     buddy: save.buddy,
     history: save.history,
@@ -127,6 +150,8 @@ export function load(storage?: Storage): Journal {
       };
     }
     if (saved) {
+      const camp = loadCamp(data.camp);
+      if (camp) out.camp = camp;
       out.done = list(data.done, 21);
       out.history = Array.isArray(data.history)
         ? data.history.filter(

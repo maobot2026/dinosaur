@@ -29,6 +29,12 @@ for (const path of [...artwork, ...sounds]) {
   const mime = path.endsWith(".mp3") ? "audio/mpeg" : "image/webp";
   files[path] = "data:" + mime + ";base64," + data.toString("base64");
 }
+for (const name of ["practice", "parent"]) {
+  const path = "camp/" + name + ".pdf";
+  files[path] =
+    "data:application/pdf;base64," +
+    (await readFile("public/" + path)).toString("base64");
+}
 const html = output
   .find((item) => item.fileName === "index.html")
   .source.replace(/<script[^>]+><\/script>/g, "")
