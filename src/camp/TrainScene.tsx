@@ -102,12 +102,7 @@ function TenFrame({
       {Array.from({ length: 10 }, (_, i) => {
         const second = i >= aUnits;
         return (
-          <div
-            className={
-              "rt-seat" + (i >= full && ids.length === 1 ? " empty" : "")
-            }
-            key={i}
-          >
+          <div className="rt-seat" key={i}>
             {i < full && (
               <Stone
                 ticket={ids[Number(second)]}

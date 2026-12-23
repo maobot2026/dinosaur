@@ -225,11 +225,28 @@ test("number train keeps the first ticket on a mismatch, collects the leftover, 
   const car = (i: number) => p.locator(`[data-car="${i}"]`);
   const station = p.locator(".rt");
   const step = (id: string) => expect(station).toHaveAttribute("data-step", id);
+  const sockets = () =>
+    car(0)
+      .locator(".rt-seat")
+      .evaluateAll((cells) =>
+        cells.map((cell) => {
+          const seat = getComputedStyle(cell);
+          const outline = getComputedStyle(cell, "::after");
+          return [
+            seat.backgroundColor,
+            seat.animationName,
+            outline.display,
+            outline.border,
+          ];
+        }),
+      );
   await expect(tile(0)).toHaveClass(/focus/);
+  const empty = await sockets();
+  expect(empty).toHaveLength(10);
   await tile(0).tap();
   await step("fill");
   await expect(car(0).locator(".rt-gem")).toHaveCount(9);
-  await expect(car(0).locator(".rt-seat.empty")).toHaveCount(1);
+  expect(await sockets()).toEqual(empty);
   await tile(1).tap();
   await expect(p.locator(".rt-coach")).toContainText("多了 1");
   await expect(tile(0)).toHaveAttribute("aria-pressed", "true");
@@ -237,6 +254,7 @@ test("number train keeps the first ticket on a mismatch, collects the leftover, 
   await tile(3).tap();
   await step("join");
   await expect(car(0).locator(".rt-gem")).toHaveCount(10);
+  expect(await sockets()).toEqual(empty);
   await tap(p, "设置");
   await p.waitForTimeout(2450);
   await step("join");

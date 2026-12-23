@@ -490,6 +490,7 @@
 .rt-car.closed .rt-label {
   transition-delay: 0.14s;
 }
+/* The socket stays visible behind each crystal throughout its flight. */
 .rt-seat {
   border-radius: 0.037em;
   position: relative;
@@ -504,16 +505,6 @@
   content: "";
   border-radius: 20%;
   border: max(1px, 0.008em) dashed #ffe7a0aa;
-}
-.rt-seat:has(.rt-gem):after {
-  display: none;
-}
-.rt-seat.empty {
-  background: #ffdf77;
-  animation: rt-empty 1.5s infinite alternate;
-}
-.rt-seat.empty:after {
-  border-color: #b46719;
 }
 .rt-gem {
   display: block;
@@ -1195,11 +1186,6 @@
 @keyframes rt-fade {
   to {
     opacity: 0;
-  }
-}
-@keyframes rt-empty {
-  to {
-    background: #ffebaa;
   }
 }
 @keyframes rt-spark {
