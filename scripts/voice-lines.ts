@@ -457,4 +457,59 @@ group("guide", {
   cBusOK: "符合条件，可以出发！",
   cTens: "先把整十合起来，再加剩下的个位。",
 });
+// The number train uses the same two voices as the rest of the island.
+group("guide", {
+  railStart: "小宝，车厢能装十颗水晶，先点九，装上九颗吧！",
+  railNine: "还空一格，九加几，正好是十呢？",
+  railNext: "又来了一节空车厢，这次点二试试。",
+  railTwo: "已经有两颗了，再放几颗就满啦？",
+  railTap: "点一个数，把水晶装进车厢吧！",
+  railSpace: "数一数，还空几格，点一个数把它填满吧！",
+  railChoose: "看看哪两个数能凑成十，点一点，把它们装在一起。",
+  railMixed: "先看看个位，谁和谁加起来，正好是十呢？",
+  railFourteen: "这次有两位数，点十四，看看它怎么装。",
+  railSplit: "十四里有一个十，还有四颗，四和几能凑成十呢？",
+  railOnes: "整十已经装好了，再看看，个位还差几颗？",
+  railFull: "装满了，正好是十！",
+  railTwenties: "两个十，合起来是二十！",
+  railThirty: "三个十，合起来是三十！",
+  railLater: "这里没有能跟它凑十的朋友，先留着，换一个数试试。",
+  railLoose: "还有没上车的数，点一下，把它也带上吧！",
+  railLastFive: "还剩一个五，别落下它，点五上车吧！",
+  railCount: "先数整十，点一点车厢上的数，听听一共有几个十。",
+  railAddTens: "先算装满的车厢，一共有多少呢，用下面的数字填一填。",
+  railLast: "现在，加上最后剩下的数，一共有多少颗呢？",
+  railPlusFive: "两个十是二十，再加上五，是多少呢，点数字，填好后按对勾。",
+  railRight: "都装好啦，点发车，让小火车开起来吧！",
+  railShort: "还没装满，看看空格，换一个数试一试。",
+  railOver: "装不下啦，换一个小一点的数试试。",
+  railCheck: "看一看车厢里的数，再算一次吧。",
+  railAll: "每个数只用一次，看看还有哪两个数能凑成十。",
+  railAgain: "按刚才的顺序，再看一遍吧！",
+  railTry: "轮到你啦，先找能凑成十的两个数。",
+  railIntroEnd: "先凑十，再加剩下的数，算起来就快啦，点发车吧！",
+});
+group("dad", {
+  railDadFirst: "先找一个大一点的数，想一想，它还差几才到十？",
+  railDadHoles: "一个空格，放一颗水晶，数数有几个空格，再去找那个数。",
+  railDadPair: "看发光的两个数，中间隔得再远，也可以先把它们加起来。",
+  railDadSingle: "车票上还没打勾的数，也要算进去哦。",
+  railDadCount: "从有十的车厢开始，十，二十，这样十个十个地数。",
+  railDadLast: "把整十的结果记在心里，再把橙色车厢里的数加上去。",
+  railDadTens: "先把个位拼成一个十，别忘了加上原来就有的十。",
+  railDadShow: "跟我一起看一遍，再自己试一试。",
+});
+for (let n = 1; n <= 9; n++)
+  group("guide", {
+    ["railNeed" + n]: `看看空格，还差${n === 2 ? "两" : chinese(n)}颗。`,
+    ["railMake" + n]: `${chinese(n)}加${chinese(10 - n)}，正好是十！`,
+  });
+group("guide", {
+  railAcross: "隔着几个数，也可以先加，接着点二试试吧！",
+  railOrder: "连加可以换顺序，先凑十，再加剩下的，点发车吧！",
+  railRemain: "还有两个数，点一个，再点另一个，别漏掉它们哦！",
+  railNextTen: "把刚才的结果留下，再加橙色车厢里的数。",
+  railCountMore: "数得好，点下一节车厢，把它也加进来。",
+  railTensFirst: "先看发光的车厢，十个十个地数一数。",
+});
 console.log(JSON.stringify(packs));

@@ -18,13 +18,28 @@ import Play from "./Play";
 import { advanceToy, enterToy, startStage } from "./toys/adventure";
 import Arcade from "./Arcade";
 import Camp from "./camp/Camp";
+import { emptyCamp, startRun, route, setRun } from "./camp/course";
+
+function trainPreview(progress: Journal) {
+  if (new URLSearchParams(location.search).get("train") !== "try") return null;
+  const preview = trialJournal(progress);
+  const data = preview.camp ?? emptyCamp();
+  return {
+    ...preview,
+    camp: setRun(data, "train", startRun(data, route("train", data))),
+  };
+}
 
 export default function App() {
   const [progress, saveProgress] = useState(() => load());
-  const [trial, setTrial] = useState<Journal | null>(null);
+  const [trial, setTrial] = useState<Journal | null>(() =>
+    trainPreview(progress),
+  );
   const save = trial ?? progress;
   const set = trial ? setTrial : saveProgress;
-  const [view, show] = useState<"map" | "play" | "finish" | "camp">("map");
+  const [view, show] = useState<"map" | "play" | "finish" | "camp">(
+    trial ? "camp" : "map",
+  );
   const [panel, open] = useState<Panel>(null);
   const [complete, celebrate] = useState(false);
   const [friend, reveal] = useState<number>();
@@ -33,6 +48,7 @@ export default function App() {
   const session = save.sessions[save.active];
   const zone = view === "play" ? zoneOf(save.active) : 5;
   useEffect(() => {
+    if (trial) return;
     try {
       localStorage.setItem(KEY, JSON.stringify(progress));
     } catch {

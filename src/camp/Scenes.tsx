@@ -1,10 +1,4 @@
-import {
-  useState,
-  useRef,
-  useLayoutEffect,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
+import { useState, useRef, type CSSProperties, type ReactNode } from "react";
 import {
   ArrowRight,
   Check,
@@ -40,13 +34,7 @@ import {
 } from "./math";
 import type { Work } from "./course";
 
-const lessons: Record<Topic, string[][]> = {
-  train: [
-    ["找朋友", "哪两节车能拼成整十？"],
-    ["先看 9", "9 加几就能凑成 10？"],
-    ["可以隔着找", "9 和 1，2 和 8，各拼成 10。"],
-    ["别忘了 5", "10 ＋ 10 ＋ 5 ＝ 25"],
-  ],
+const lessons: Record<Exclude<Topic, "train">, string[][]> = {
   factory: [
     ["十颗变一根", "10 根长条能拼成一整板。"],
     ["先看个位", "36 有 6 颗，24 有 4 颗。"],
@@ -105,27 +93,6 @@ export function Blocks({ n }: { n: number }) {
           ),
       )}
       <b>{n}</b>
-    </div>
-  );
-}
-function Track({
-  ns,
-  focus = [],
-  waiting,
-}: {
-  ns: number[];
-  focus?: number[];
-  waiting?: boolean;
-}) {
-  return (
-    <div className="cc-rail">
-      <img src={art("train")} alt="" />
-      {ns.map((n, i) => (
-        <span key={i} className={focus.includes(i) ? "beam" : ""}>
-          {n}
-        </span>
-      ))}
-      {waiting && <i>?</i>}
     </div>
   );
 }
@@ -246,9 +213,8 @@ function Gate({ children }: { children: ReactNode }) {
     </div>
   );
 }
-export function Demo({ id, w }: { id: Topic; w: Work }) {
+export function Demo({ id, w }: { id: Exclude<Topic, "train">; w: Work }) {
   const k = w.slide,
-    ns = w.q.nums,
     [title, line] = lessons[id][k];
   const b: Bounds = {
     start: 0,
@@ -268,24 +234,6 @@ export function Demo({ id, w }: { id: Topic; w: Work }) {
     <div className="cc-demo" key={k}>
       <h2>{title}</h2>
       <div className="cc-show">
-        {id === "train" && (
-          <>
-            <Track
-              ns={k < 2 ? ns : k === 2 ? [10, 10, 5] : [25]}
-              focus={k === 1 ? [0, 3] : []}
-            />
-            <strong>
-              {
-                [
-                  "9＋2＋5＋1＋8",
-                  "9 ＋ ? ＝ 10",
-                  "(9＋1) ＋ (2＋8) ＋ 5",
-                  "20 ＋ 5 ＝ 25",
-                ][k]
-              }
-            </strong>
-          </>
-        )}
         {id === "factory" && (
           <>
             <div className="cc-parts">
@@ -507,53 +455,6 @@ export function Toy({
       ? active.find((j) => legalPair(q, selected[0], j))
       : next?.[0];
   const last = w.pairs.at(-1);
-  const scene = useRef<HTMLDivElement>(null);
-  const previous = useRef(w.pairs.length);
-  useLayoutEffect(() => {
-    const added = w.pairs.length > previous.current;
-    previous.current = w.pairs.length;
-    const root = scene.current;
-    if (
-      !added ||
-      !last ||
-      !root ||
-      k !== "train" ||
-      matchMedia("(prefers-reduced-motion: reduce)").matches
-    )
-      return;
-    const wagon = root.querySelector<HTMLElement>(
-      ".cc-rail span:last-of-type",
-    )!;
-    const target = wagon.getBoundingClientRect();
-    const ghosts = last.map((id, i) => {
-      const button = root.querySelector<HTMLElement>(`[data-piece="${id}"]`)!;
-      const r = button.getBoundingClientRect(),
-        ghost = document.createElement("div");
-      ghost.textContent = String(ns[id]);
-      ghost.className = "cc-ghost";
-      ghost.style.left = r.left + r.width / 2 + "px";
-      ghost.style.top = r.top + r.height / 2 + "px";
-      document.body.append(ghost);
-      const x = target.left + target.width / 2 - r.left - r.width / 2,
-        y = target.top + target.height / 2 - r.top - r.height / 2;
-      ghost.animate(
-        [
-          { transform: "translate(-50%,-50%)" },
-          {
-            transform: `translate(calc(-50% + ${x * 0.6 + (i ? 25 : -25)}px),calc(-50% + ${y - 24}px))`,
-            offset: 0.6,
-          },
-          {
-            transform: `translate(calc(-50% + ${x}px),calc(-50% + ${y}px)) scale(.6)`,
-            opacity: 0,
-          },
-        ],
-        { duration: 660, easing: "ease-out", fill: "forwards" },
-      ).onfinish = () => ghost.remove();
-      return ghost;
-    });
-    return () => ghosts.forEach((el) => el.remove());
-  }, [w.pairs.length]);
   const drag = useRef<number | null>(null);
   const justDragged = useRef(false);
   const [over, setOver] = useState(-1);
@@ -573,14 +474,8 @@ export function Toy({
           : -1;
   const tails = k === "factory" || k === "park";
   return (
-    <div ref={scene} className={"cc-toy cc-" + k}>
+    <div className={"cc-toy cc-" + k}>
       <div className="cc-visual" key={w.pairs.length}>
-        {k === "train" && (
-          <Track
-            ns={w.pairs.map((p) => pairResult(q, p))}
-            waiting={!!next && !w.direct}
-          />
-        )}
         {k === "factory" && (
           <>
             {pair ? (
@@ -755,7 +650,6 @@ export function ResultPicture({ q }: { q: Question }) {
         <Blocks n={a} />
       </div>
     );
-  if (q.kind === "train") return <Track ns={[a]} />;
   if (q.kind === "park") return <Garage nums={[a]} />;
   return null;
 }

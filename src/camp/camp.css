@@ -426,72 +426,6 @@
   min-height: clamp(6em, 23dvh, 13em);
   overflow: hidden;
 }
-.cc-rail {
-  display: flex;
-  align-items: end;
-  justify-content: center;
-  border-bottom: 0.48rem solid #733517;
-  width: 100%;
-  max-width: 42rem;
-  position: relative;
-  gap: 0.38em;
-  font-size: clamp(16px, 4.3cqw, 2rem);
-  padding-bottom: 0.04em;
-  animation: cc-roll 0.65s ease-out;
-}
-.cc-rail:after {
-  content: "";
-  position: absolute;
-  background: repeating-linear-gradient(90deg, #4c2c17 0 6%, #9b633b 6% 8%);
-  height: 0.21em;
-  width: 100%;
-  bottom: -0.14em;
-  z-index: 0;
-}
-.cc-rail img {
-  height: 2.65em;
-  width: 3.1em;
-  object-position: bottom;
-  transform: scaleX(-1);
-}
-.cc-rail span,
-.cc-train .cc-pieces button {
-  background: linear-gradient(#fff9b2 4%, #ffcc55 49%, #f89726);
-  color: #77360a;
-  position: relative;
-}
-.cc-rail span {
-  border: 0.1em solid #914217;
-  border-radius: 0.36em;
-  width: 2.1em;
-  height: 1.95em;
-  margin-bottom: 0.4em;
-  display: grid;
-  place-items: center;
-}
-.cc-rail span:after,
-.cc-train .cc-pieces button:after {
-  content: "";
-  position: absolute;
-  width: 100%;
-  height: 0.65em;
-  bottom: -0.48em;
-  left: 0;
-  background:
-    radial-gradient(
-      circle at 22% 50%,
-      #ffca62 9%,
-      #513325 10% 18%,
-      transparent 19%
-    ),
-    radial-gradient(
-      circle at 78% 50%,
-      #ffca62 9%,
-      #513325 10% 18%,
-      transparent 19%
-    );
-  z-index: 2;
-}
 .cc-pieces {
   width: 100%;
   font-size: clamp(20px, 3.6cqw, 2rem);
@@ -1425,27 +1359,6 @@
   color: #125287;
   animation: cc-roll 0.65s;
 }
-.cc-ghost {
-  position: fixed;
-  z-index: 100;
-  pointer-events: none;
-  border: 3px solid #9f4618;
-  border-radius: 0.6em;
-  padding: 0.34em;
-  background: #ffce47;
-  color: #763d11;
-  font: bold 24px system-ui;
-}
-.cc-train .cc-visual:has(.cc-rail span) .cc-rail {
-  animation: none;
-}
-
-.cc-train .cc-visual {
-  background:
-    radial-gradient(ellipse at 15% 103%, #8ecf75 0 28%, transparent 29%),
-    radial-gradient(ellipse at 72% 115%, #bada75 0 36%, transparent 37%),
-    linear-gradient(#95defa, #ecfbff);
-}
 .cc-ship .cc-visual {
   background: linear-gradient(#99dcf7, #e6ffff 73%, #79d6db 73%, #51b2db);
 }
@@ -1479,18 +1392,6 @@
   }
 }
 
-.cc-rail i {
-  display: grid;
-  place-items: center;
-  width: 2.1em;
-  height: 1.95em;
-  margin-bottom: 0.4em;
-  background: #fffacbb8;
-  border: 0.1em dashed #9c5716;
-  border-radius: 0.36em;
-  color: #854016;
-  font-style: normal;
-}
 .cc-cave .cc-outside {
   position: absolute;
   right: calc(100% + 0.35em);
@@ -1523,9 +1424,6 @@
 .cc-dock > b {
   right: auto;
   left: 40%;
-}
-.cc-train .cc-rail span:last-of-type {
-  animation: cc-rise 0.32s 0.48s both;
 }
 .cc-rpt summary {
   cursor: pointer;

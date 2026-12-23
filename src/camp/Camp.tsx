@@ -24,6 +24,7 @@ import { art } from "../catalog";
 import type { Journal } from "../journal";
 import { silence, read, sound } from "../sound";
 import { Challenge } from "./Challenge";
+import { TrainRide } from "./TrainRide";
 import {
   type Channel,
   type Topic,
@@ -142,7 +143,13 @@ export default function Camp({
   exitTrial,
 }: Props) {
   const data = save.camp ?? emptyCamp();
-  const [track, select] = useState<Track>();
+  const [track, select] = useState<Track | undefined>(
+    save.trial &&
+      data.runs.train &&
+      new URLSearchParams(location.search).get("train") === "try"
+      ? "train"
+      : undefined,
+  );
   const [end, finish] = useState<Run>();
   const [menu, pick] = useState<Topic>();
   const [arena, build] = useState(false);
@@ -184,7 +191,28 @@ export default function Camp({
     }
   }
   const page = track && run;
-  const id = menu ? topics.indexOf(menu) : -1;
+  if (
+    page &&
+    track &&
+    page.work.q.kind === "train" &&
+    page.list[page.index].phase !== "test"
+  )
+    return (
+      <TrainRide
+        key={page.seed + ":" + page.index}
+        run={page}
+        track={track}
+        data={data}
+        paused={paused}
+        voice={save.voice}
+        music={save.music}
+        trial={!!save.trial}
+        back={back}
+        settings={settings}
+        change={change}
+        next={next}
+      />
+    );
   const bg = page ? channelOf(page.work.q.kind) : undefined;
   const scene = bg
     ? {

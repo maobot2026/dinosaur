@@ -75,6 +75,7 @@ export type Work = {
   slide: number;
   done: boolean;
   choice?: number;
+  train?: { loose: number[]; counted: number[]; tensDone?: boolean };
 };
 export type RecordCard = {
   q: Question;
@@ -152,6 +153,27 @@ export function loadCamp(c?: CampSave): CampSave | undefined {
       typeof w.digits !== "string"
     )
       continue;
+    if (w.q.kind === "train") {
+      const loose = w.train?.loose ?? [],
+        counted = w.train?.counted ?? [];
+      if (
+        !Array.isArray(loose) ||
+        !Array.isArray(counted) ||
+        !w.pairs.every((p) => Array.isArray(p) && p.length === 2)
+      )
+        continue;
+      const ids = [...w.pairs.flat(), ...loose, ...w.selected];
+      if (
+        new Set(ids).size !== ids.length ||
+        ids.some((i) => !Number.isInteger(i) || w.q.nums[i] === undefined) ||
+        w.selected.length > 2 ||
+        (w.selected.length === 2 &&
+          !legalPair(w.q, w.selected[0], w.selected[1])) ||
+        new Set(counted).size !== counted.length ||
+        counted.some((i) => !Number.isInteger(i) || !w.pairs[i])
+      )
+        continue;
+    }
     if (
       r.list.every(
         (a) =>
@@ -172,19 +194,28 @@ const task = (kind: Mode, phase: Phase = "solo", stage = 0): Task => ({
   phase,
   stage,
 });
-const lesson = (kind: Lesson) => [
-  task(kind, "demo"),
-  task(kind, "guide"),
-  task(kind, "solo", 1),
-  task(kind, "change", 2),
-  ...(kind === "bus"
-    ? [task(kind, "change", 3), task(kind, "change", 4)]
-    : kind === "cave"
-      ? [task(kind, "change", 3)]
-      : kind === "park" || kind === "factory" || kind === "train"
-        ? [task(kind, "change", 1)]
-        : []),
-];
+const lesson = (kind: Lesson) =>
+  kind === "train"
+    ? [
+        task("train", "demo"),
+        task("train", "guide"),
+        task("train", "solo"),
+        task("train", "change", 1),
+        task("train", "review", 2),
+      ]
+    : [
+        task(kind, "demo"),
+        task(kind, "guide"),
+        task(kind, "solo", 1),
+        task(kind, "change", 2),
+        ...(kind === "bus"
+          ? [task(kind, "change", 3), task(kind, "change", 4)]
+          : kind === "cave"
+            ? [task(kind, "change", 3)]
+            : kind === "park" || kind === "factory"
+              ? [task(kind, "change", 1)]
+              : []),
+      ];
 const competition = () => [
   task("see", "test"),
   task("flash", "test"),
@@ -298,7 +329,10 @@ export function newWork(data: CampSave, t: Task, seed: number): Work {
   let q: Question;
   if (phase === "demo")
     q = kind === "hear" ? { kind, nums: [8, 5, -3] } : examples[kind as Lesson];
-  else {
+  else if (kind === "train" && phase === "change" && stage === 1) {
+    // One new idea at a time. Show exactly one intact ten before mixing 10s and 20s.
+    q = { kind, nums: [14, 3, 6, 2, 7] };
+  } else {
     const known = new Set(
       data.history
         .filter((a) => a.kind === kind)
@@ -313,6 +347,12 @@ export function newWork(data: CampSave, t: Task, seed: number): Work {
         data.prefs.limit,
         terms,
       );
+      // Add a third, separated pair before introducing two-digit numbers.
+      if (kind === "train" && phase === "solo" && stage === 0) {
+        const n = 1 + (((seed + i) >>> 0) % 9);
+        q.nums.splice(1, 0, n);
+        q.nums.push(10 - n);
+      }
       if (!known.has(identity(q)) || i >= 12) break;
     }
   }

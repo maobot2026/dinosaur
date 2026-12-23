@@ -31,6 +31,14 @@ import {
 } from "../src/camp/course";
 import { load, trialJournal, resetProgress } from "../src/journal";
 import pack from "../src/voicePack.json";
+import {
+  directions,
+  rideReplay,
+  station,
+  storeLoad,
+  trainHint,
+  undoTrain,
+} from "../src/camp/train";
 
 function verify(q: Question, expected: number) {
   const pairs = solution(q);
@@ -208,4 +216,66 @@ test("seven resumable sessions, separate simulated finals, parent trials and rec
   assert.equal(resetProgress(save, "records").camp?.history.length, 0);
   assert.equal(resetProgress(save, "levels").camp?.day, 0);
   assert.ok(save.camp.history.length);
+});
+
+test("train pairs survive alternate orders, repeated digits, whole tens and unpaired leftovers", () => {
+  const c = emptyCamp(),
+    lessons = route("train", c);
+  const tasks = lessons.map((t) => newWork(c, t, 24575363));
+  assert.deepEqual(
+    tasks.slice(0, 4).map((w) => w.q.nums.length),
+    [5, 5, 7, 5],
+  );
+  assert.deepEqual(tasks[0].q.nums, [9, 2, 5, 1, 8]);
+  assert.equal(tasks[3].q.nums[0], 14);
+  assert.ok(tasks[4].q.nums.length >= 9);
+  let doubled = false,
+    allPaired = false;
+  for (let seed = 0; seed < 400; seed++) {
+    const t = lessons[seed % 5];
+    let w = newWork(c, t, Math.imul(2654435761, seed));
+    for (let k = 0; k <= w.q.nums.length * 2; k++) {
+      const b = station(w, t.phase);
+      const guide = directions(w, b, t.phase);
+      if (guide.voice)
+        assert.ok(Object.hasOwn(pack.cues, guide.voice), guide.voice);
+      if (guide.point !== undefined)
+        assert.ok(b.remaining.includes(guide.point));
+      for (let n = 1; n <= 3; n++) {
+        const hint = trainHint(w, b, n);
+        if (hint.voice)
+          assert.ok(Object.hasOwn(pack.cues, hint.voice), hint.voice);
+      }
+      if (b.step === "pick") {
+        const choices = b.remaining.filter((i) =>
+          b.remaining.some((j) => legalPair(w.q, i, j)),
+        );
+        w = { ...w, selected: [choices[(seed + k) % choices.length]] };
+      } else if (b.step === "fill") {
+        w = {
+          ...w,
+          selected: [b.first, b.partners[(seed + k) % b.partners.length]],
+        };
+      } else if (b.step === "loose") {
+        w = { ...w, selected: [b.remaining.at(-1)!] };
+      } else if (b.step === "join" || b.step === "load") {
+        const stored = storeLoad(w);
+        assert.deepEqual(undoTrain(stored).selected, w.selected.slice(0, -1));
+        w = stored;
+      } else break;
+    }
+    const b = station(w, t.phase);
+    assert.equal(b.remaining.length, 0);
+    assert.equal(
+      new Set([...w.pairs.flat(), ...b.loose]).size,
+      w.q.nums.length,
+    );
+    assert.equal(b.tens + sum(b.rest), answer(w.q));
+    assert.equal(w.pairs.length, solution(w.q).length);
+    assert.ok(b.cars.every((x) => x % 10 === 0));
+    assert.ok(rideReplay(w).every((frame) => frame.work !== w));
+    if (b.loose.length === 2) doubled = true;
+    if (!b.loose.length) allPaired = true;
+  }
+  assert.ok(doubled && allPaired);
 });

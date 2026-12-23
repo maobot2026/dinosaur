@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { KEY } from "../src/journal";
 import {
   answer,
+  available,
   busSet,
   pairResult,
   solution,
@@ -59,7 +60,7 @@ test("six toys let children try the method, undo and resume without touching adv
     await enter(p, t);
     const r = c.runs[t]!;
     for (let i = 0; i < r.list.length; i++) {
-      await expect(p.locator(".cc-room")).toHaveAttribute("data-kind", t);
+      await expect(p.locator(".cc-room, .rt")).toHaveAttribute("data-kind", t);
       const { q } = (await runOf(p, t)).work;
       if (q.bus) {
         const b = q.bus;
@@ -85,7 +86,17 @@ test("six toys let children try the method, undo and resume without touching adv
           }
           await pick(pair[1]);
           if (t === "factory") await tap(p, "拼成一根");
-          await typeAnswer(p, pairResult(q, pair));
+          if (t !== "train") await typeAnswer(p, pairResult(q, pair));
+        }
+        if (t === "train") {
+          const pairs = solution(q);
+          const rest = available(q, pairs);
+          for (const i of rest) await p.locator(`[data-piece="${i}"]`).tap();
+          if (rest.length)
+            await typeAnswer(
+              p,
+              pairs.reduce((s, pair) => s + pairResult(q, pair), 0),
+            );
         }
         if (t === "ship") {
           await p.locator(".cc-dock button").tap();
@@ -93,8 +104,15 @@ test("six toys let children try the method, undo and resume without touching adv
         }
         if (q.place === undefined) await typeAnswer(p, answer(q));
       }
-      await expect(p.locator(".cc-result")).toBeVisible();
-      await tap(p, i === r.list.length - 1 ? "完成挑战" : "下一题");
+      await expect(p.locator(".cc-result,.rt-finish")).toBeVisible();
+      await tap(
+        p,
+        t === "train"
+          ? "发车到终点"
+          : i === r.list.length - 1
+            ? "完成挑战"
+            : "下一题",
+      );
     }
     await p
       .locator(".cc-panel")
@@ -195,4 +213,80 @@ test("dad can download both sheets, adjust a setting and try a later stage in is
   await tap(p, "爸爸提示");
   await expect(p.locator(".cc-tip")).toBeVisible();
   expect(await saveOf(p)).toEqual(save);
+});
+
+test("number train keeps the first ticket on a mismatch, collects the leftover, counts tens and drives to the next station", async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 390, height: 844 });
+  await loadCamp(p, emptyCamp(), true);
+  await enter(p, "train");
+  const tile = (i: number) => p.locator(`[data-piece="${i}"]`);
+  const car = (i: number) => p.locator(`[data-car="${i}"]`);
+  const station = p.locator(".rt");
+  const step = (id: string) => expect(station).toHaveAttribute("data-step", id);
+  await expect(tile(0)).toHaveClass(/focus/);
+  await tile(0).tap();
+  await step("fill");
+  await expect(car(0).locator(".rt-gem")).toHaveCount(9);
+  await expect(car(0).locator(".rt-seat.empty")).toHaveCount(1);
+  await tile(1).tap();
+  await expect(p.locator(".rt-coach")).toContainText("多了 1");
+  await expect(tile(0)).toHaveAttribute("aria-pressed", "true");
+  await expect(p.locator(".rt-keys")).toHaveCount(0);
+  await tile(3).tap();
+  await step("join");
+  await expect(car(0).locator(".rt-gem")).toHaveCount(10);
+  await tap(p, "设置");
+  await p.waitForTimeout(2450);
+  await step("join");
+  await p
+    .getByRole("dialog")
+    .getByRole("button", { name: "关闭", exact: true })
+    .tap();
+  await step("pick");
+  await expect(car(0).locator("button")).toHaveText("10");
+  await expect(p.locator(".rt-lines path")).toHaveCount(1);
+  await tile(1).tap();
+  await tile(4).tap();
+  await step("loose");
+  await tile(2).tap();
+  await step("count");
+  await car(0).locator("button").tap();
+  await car(1).locator("button").tap();
+  await step("total");
+  await typeAnswer(p, 20);
+  await expect(p.locator(".rt-coach")).toContainText("橙色");
+  await typeAnswer(p, 25);
+  await step("done");
+  await expect(p.locator(".rt-formula")).toContainText("25");
+  expect((await saveOf(p)).camp!.history).toHaveLength(0);
+  await tap(p, "再看一遍");
+  await step("fill");
+  await tap(p, "结束回放");
+  await step("done");
+  await tap(p, "发车");
+  await expect(p.locator(".rt-train.leaving")).toBeVisible();
+  await expect(station).toHaveAttribute("data-phase", "guide");
+});
+test("a separate train preview leaves existing family progress untouched, including on reload", async ({
+  page: p,
+}) => {
+  const c = emptyCamp();
+  c.day = 4;
+  c.runs.train = startRun(c, [route("train", c)[2]], 76);
+  await loadCamp(p, c);
+  const before = await saveOf(p);
+  await p.goto("./?train=try");
+  await p.locator('[data-piece="0"]').tap();
+  await tap(p, "爸爸提示");
+  expect(await saveOf(p)).toEqual(before);
+  await p.reload();
+  await expect(p.locator(".rt")).toHaveAttribute("data-step", "pick");
+  await tap(p, "回训练营");
+  await tap(p, "退出试玩");
+  await tap(p, "决赛训练营");
+  await enter(p, "train");
+  await expect(p.locator(".rt")).toHaveAttribute("data-phase", "solo");
+  expect(await saveOf(p)).toEqual(before);
 });

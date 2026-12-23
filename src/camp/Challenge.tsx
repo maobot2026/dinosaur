@@ -66,7 +66,7 @@ const clues = {
   flash: "只记住刚算出来的数。",
   see: "从左往右，先算前面两个数。",
 };
-type Props = {
+export type ChallengeProps = {
   track: Track;
   data: CampSave;
   run: Run;
@@ -91,7 +91,7 @@ export function Challenge({
   settings,
   change,
   next,
-}: Props) {
+}: ChallengeProps) {
   const w = run.work,
     q = w.q,
     k = q.kind,
@@ -402,25 +402,17 @@ export function Challenge({
         ? "cMix"
         : k === "ship"
           ? "cLift"
-          : k === "train"
-            ? "cTens"
-            : "cLeft";
+          : "cLeft";
       if (k === "factory" && n === 100) tell("cCarry", after);
       else tell(after);
       return;
     }
     if (n === answer(q)) return finish(w.digits);
     if (radio) revealSteps(true);
-    const forgot =
-      k === "train" && n === w.pairs.reduce((s, p) => s + pairResult(q, p), 0);
     wrong(
-      forgot
-        ? "别落下还没用过的数字"
-        : radio
-          ? "看看刚才是哪一步变了"
-          : "再算一次，慢慢来",
-      forgot ? "漏算" : radio ? "视听计算" : "最后计算",
-      forgot ? "cForgot" : "cWrong",
+      radio ? "看看刚才是哪一步变了" : "再算一次，慢慢来",
+      radio ? "视听计算" : "最后计算",
+      "cWrong",
     );
   }
   function undo() {
@@ -539,7 +531,7 @@ export function Challenge({
       <div className="cc-arena">
         {demo ? (
           <>
-            <Demo id={id} w={w} />
+            {id !== "train" && <Demo id={id} w={w} />}
             <div className="cc-row">
               <button
                 disabled={!w.slide}
