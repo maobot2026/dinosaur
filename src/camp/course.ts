@@ -76,6 +76,7 @@ export type Work = {
   done: boolean;
   choice?: number;
   train?: { loose: number[]; counted: number[]; tensDone?: boolean };
+  factory?: "joined" | "counted" | "packed" | "totalCounted";
 };
 export type RecordCard = {
   q: Question;
@@ -92,6 +93,10 @@ export type Run = {
   seed: number;
 };
 export type Track = Topic | "daily";
+export function previewTrack() {
+  const params = new URLSearchParams(location.search);
+  return (["train", "factory"] as const).find((k) => params.get(k) === "try");
+}
 export type CampSave = {
   lastTest?: RecordCard[];
   day: number;
@@ -174,6 +179,23 @@ export function loadCamp(c?: CampSave): CampSave | undefined {
       )
         continue;
     }
+    if (w.q.kind === "factory" && r.list[r.index].phase !== "test") {
+      const ids = [...w.pairs.flat(), ...w.selected];
+      if (
+        w.q.nums.length !== 4 ||
+        new Set(ids).size !== ids.length ||
+        ids.some((i) => !Number.isInteger(i) || w.q.nums[i] === undefined) ||
+        w.selected.length > 2 ||
+        (w.selected.length === 2 &&
+          !legalPair(w.q, w.selected[0], w.selected[1])) ||
+        (w.factory &&
+          (["joined", "counted"].includes(w.factory)
+            ? w.selected.length !== 2
+            : !["packed", "totalCounted"].includes(w.factory) ||
+              w.pairs.length !== 2))
+      )
+        continue;
+    }
     if (
       r.list.every(
         (a) =>
@@ -206,7 +228,7 @@ const lesson = (kind: Lesson) =>
     : [
         task(kind, "demo"),
         task(kind, "guide"),
-        task(kind, "solo", 1),
+        task(kind, "solo", kind === "factory" ? 0 : 1),
         task(kind, "change", 2),
         ...(kind === "bus"
           ? [task(kind, "change", 3), task(kind, "change", 4)]
@@ -332,6 +354,8 @@ export function newWork(data: CampSave, t: Task, seed: number): Work {
   else if (kind === "train" && phase === "change" && stage === 1) {
     // One new idea at a time. Show exactly one intact ten before mixing 10s and 20s.
     q = { kind, nums: [14, 3, 6, 2, 7] };
+  } else if (kind === "factory" && phase === "change" && stage === 2) {
+    q = { kind, nums: [28, 39, 12, 61] };
   } else {
     const known = new Set(
       data.history

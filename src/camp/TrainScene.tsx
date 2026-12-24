@@ -305,7 +305,7 @@ function Lines({ pairs }: { pairs: Pair[] }) {
 }
 type TicketProps = {
   w: Work;
-  b: Station;
+  b: Pick<Station, "remaining" | "pair"> & { loose?: number[] };
   glow: number[];
   mistake?: number;
   locked: boolean;
@@ -315,8 +315,10 @@ export function Tickets({ w, b, glow, mistake, locked, pick }: TicketProps) {
   const [over, mark] = useState(-1);
   const drag = useRef<number | undefined>(undefined);
   const moved = useRef(false);
-  const pairs = b.step === "join" ? [...w.pairs, w.selected as Pair] : w.pairs;
+  const pairs =
+    w.selected.length === 2 ? [...w.pairs, w.selected as Pair] : w.pairs;
   const n = w.q.nums.length;
+  const factory = w.q.kind === "factory";
   function hit(x: number, y: number) {
     const node = document
       .elementFromPoint(x, y)
@@ -334,7 +336,7 @@ export function Tickets({ w, b, glow, mistake, locked, pick }: TicketProps) {
       {w.q.nums.map((v, i) => {
         const group = pairs.findIndex((p) => p.includes(i)),
           picked = w.selected.includes(i);
-        const loose = b.loose.includes(i);
+        const loose = b.loose?.includes(i) ?? false;
         const used = !b.remaining.includes(i);
         const focus = glow.includes(i) && !used;
         const style = tint(
@@ -347,7 +349,7 @@ export function Tickets({ w, b, glow, mistake, locked, pick }: TicketProps) {
             key={i}
             style={style}
             disabled={used || locked}
-            aria-label={`第${i + 1}个数，${v}${used ? "，已上车" : ""}`}
+            aria-label={`第${i + 1}个数，${v}${used ? (factory ? "，已拼好" : "，已上车") : ""}`}
             aria-pressed={picked}
             data-piece={i}
             className={[
@@ -388,7 +390,16 @@ export function Tickets({ w, b, glow, mistake, locked, pick }: TicketProps) {
               if (!e.detail || !moved.current) pick(i);
             }}
           >
-            <span className="rt-number">{v}</span>
+            <span className="rt-number">
+              {factory ? (
+                <span>
+                  <b>{Math.floor(v / 10)}</b>
+                  <em>{v % 10}</em>
+                </span>
+              ) : (
+                v
+              )}
+            </span>
             {used && <Check className="rt-tick" />}
             {focus && glow[0] === i && <Finger />}
           </button>

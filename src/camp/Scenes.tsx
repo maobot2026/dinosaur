@@ -34,13 +34,7 @@ import {
 } from "./math";
 import type { Work } from "./course";
 
-const lessons: Record<Exclude<Topic, "train">, string[][]> = {
-  factory: [
-    ["十颗变一根", "10 根长条能拼成一整板。"],
-    ["先看个位", "36 有 6 颗，24 有 4 颗。"],
-    ["多了一根！", "3 根 ＋ 2 根 ＋ 新的 1 根 ＝ 6 根"],
-    ["十根就是一百", "47 ＋ 53 ＝ 100，再加 60 ＝ 160"],
-  ],
+const lessons: Record<Exclude<Topic, "train" | "factory">, string[][]> = {
   bus: [
     ["不多于 8", "最多 8 只，刚好 8 只也可以。"],
     ["试试 7、8、9", "7 只和 8 只可以，9 只超了。"],
@@ -78,24 +72,6 @@ const lessons: Record<Exclude<Topic, "train">, string[][]> = {
     ["准备好啦", "交卷后一起看讲解。"],
   ],
 };
-export function Blocks({ n }: { n: number }) {
-  const parts = [Math.floor(n / 100), Math.floor((n % 100) / 10), n % 10];
-  return (
-    <div className="cc-blocks" role="img" aria-label={n + "块积木"}>
-      {parts.map(
-        (count, k) =>
-          count > 0 && (
-            <span key={k} className={["cc-plate", "cc-rods", "cc-ones"][k]}>
-              {Array.from({ length: count }, (_, i) => (
-                <i key={i} style={{ animationDelay: i * 55 + "ms" }} />
-              ))}
-            </span>
-          ),
-      )}
-      <b>{n}</b>
-    </div>
-  );
-}
 export function Bus({ n, drive = false }: { n: number; drive?: boolean }) {
   return (
     <div className={"cc-bus" + (drive ? " departing" : "")}>
@@ -213,7 +189,13 @@ function Gate({ children }: { children: ReactNode }) {
     </div>
   );
 }
-export function Demo({ id, w }: { id: Exclude<Topic, "train">; w: Work }) {
+export function Demo({
+  id,
+  w,
+}: {
+  id: Exclude<Topic, "train" | "factory">;
+  w: Work;
+}) {
   const k = w.slide,
     [title, line] = lessons[id][k];
   const b: Bounds = {
@@ -234,32 +216,6 @@ export function Demo({ id, w }: { id: Exclude<Topic, "train">; w: Work }) {
     <div className="cc-demo" key={k}>
       <h2>{title}</h2>
       <div className="cc-show">
-        {id === "factory" && (
-          <>
-            <div className="cc-parts">
-              {(k === 0
-                ? [1, 10, 100]
-                : k === 1
-                  ? [36, 24]
-                  : k === 2
-                    ? [50, 10]
-                    : [60, 100]
-              ).map((v) => (
-                <Blocks key={v} n={v} />
-              ))}
-            </div>
-            <strong>
-              {
-                [
-                  "1 → 10 → 100",
-                  "6 ＋ 4 ＝ 10",
-                  "50 ＋ 10 ＝ 60",
-                  "60 ＋ 100 ＝ 160",
-                ][k]
-              }
-            </strong>
-          </>
-        )}
         {id === "bus" && (
           <>
             <Bus n={[8, 9, 6, 7][k]} />
@@ -384,50 +340,6 @@ export function BusPlay({
   );
 }
 
-export function Parts({ q, p }: { q: Question; p: Pair }) {
-  const [join, setJoin] = useState(false);
-  const vals = p.map((i) => Math.abs(q.nums[i]));
-  const tens = Math.floor(vals[0] / 10) + Math.floor(vals[1] / 10);
-  return (
-    <div className="cc-parts">
-      {join ? (
-        <>
-          <Blocks n={tens * 10} />
-          <span>＋</span>
-          <div className="cc-combine">
-            {Array.from({ length: 10 }, (_, i) => (
-              <i
-                key={i}
-                style={
-                  {
-                    "--source": i < vals[0] % 10 ? -1 : 1,
-                    "--order": i,
-                  } as CSSProperties
-                }
-              />
-            ))}
-          </div>
-        </>
-      ) : (
-        <>
-          <Blocks n={vals[0]} />
-          <span>＋</span>
-          <Blocks n={vals[1]} />
-        </>
-      )}
-      <div>
-        <strong>
-          {vals[0] % 10} ＋ {vals[1] % 10} ＝ 10
-          {join && <small>原有 {tens} 根，再拼 1 根</small>}
-        </strong>
-        <button className="cc-go" onClick={() => setJoin(!join)}>
-          {join ? "再拆开" : "拼成一根"}
-        </button>
-      </div>
-    </div>
-  );
-}
-
 export function Toy({
   w,
   pick,
@@ -472,32 +384,10 @@ export function Toy({
         : pair
           ? Math.min(...pair)
           : -1;
-  const tails = k === "factory" || k === "park";
+  const tails = k === "park";
   return (
     <div className={"cc-toy cc-" + k}>
       <div className="cc-visual" key={w.pairs.length}>
-        {k === "factory" && (
-          <>
-            {pair ? (
-              <Parts key={pair.join()} q={q} p={pair} />
-            ) : last ? (
-              <div className="cc-parts">
-                {w.pairs.map((p, i) => (
-                  <Blocks key={i} n={pairResult(q, p)} />
-                ))}
-                {w.pairs.some((p) => pairResult(q, p) >= 100) && (
-                  <small>10 根 ＝ 1 板</small>
-                )}
-              </div>
-            ) : (
-              <div className="cc-parts">
-                {ns.map((n, i) => (
-                  <Blocks key={i} n={n} />
-                ))}
-              </div>
-            )}
-          </>
-        )}
         {k === "ship" &&
           (last ? (
             <Dock n={ns[0]} load={pairResult(q, last)} />
@@ -644,12 +534,6 @@ export function Toy({
 export function ResultPicture({ q }: { q: Question }) {
   const a = answer(q);
   if (q.kind === "ship") return <Ship n={a} done />;
-  if (q.kind === "factory")
-    return (
-      <div className="cc-parts">
-        <Blocks n={a} />
-      </div>
-    );
   if (q.kind === "park") return <Garage nums={[a]} />;
   return null;
 }

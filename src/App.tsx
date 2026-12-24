@@ -18,22 +18,29 @@ import Play from "./Play";
 import { advanceToy, enterToy, startStage } from "./toys/adventure";
 import Arcade from "./Arcade";
 import Camp from "./camp/Camp";
-import { emptyCamp, startRun, route, setRun } from "./camp/course";
+import {
+  emptyCamp,
+  startRun,
+  route,
+  setRun,
+  previewTrack,
+} from "./camp/course";
 
-function trainPreview(progress: Journal) {
-  if (new URLSearchParams(location.search).get("train") !== "try") return null;
+function lessonPreview(progress: Journal) {
+  const track = previewTrack();
+  if (!track) return null;
   const preview = trialJournal(progress);
   const data = preview.camp ?? emptyCamp();
   return {
     ...preview,
-    camp: setRun(data, "train", startRun(data, route("train", data))),
+    camp: setRun(data, track, startRun(data, route(track, data))),
   };
 }
 
 export default function App() {
   const [progress, saveProgress] = useState(() => load());
   const [trial, setTrial] = useState<Journal | null>(() =>
-    trainPreview(progress),
+    lessonPreview(progress),
   );
   const save = trial ?? progress;
   const set = trial ? setTrial : saveProgress;

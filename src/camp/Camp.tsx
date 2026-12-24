@@ -25,6 +25,7 @@ import type { Journal } from "../journal";
 import { silence, read, sound } from "../sound";
 import { Challenge } from "./Challenge";
 import { TrainRide } from "./TrainRide";
+import { Factory } from "./FactoryLesson";
 import {
   type Channel,
   type Topic,
@@ -37,6 +38,7 @@ import {
 } from "./math";
 import {
   emptyCamp,
+  previewTrack,
   type CampSave,
   type Track,
   type Task,
@@ -143,12 +145,8 @@ export default function Camp({
   exitTrial,
 }: Props) {
   const data = save.camp ?? emptyCamp();
-  const [track, select] = useState<Track | undefined>(
-    save.trial &&
-      data.runs.train &&
-      new URLSearchParams(location.search).get("train") === "try"
-      ? "train"
-      : undefined,
+  const [track, select] = useState<Track | undefined>(() =>
+    save.trial ? previewTrack() : undefined,
   );
   const [end, finish] = useState<Run>();
   const [menu, pick] = useState<Topic>();
@@ -194,11 +192,12 @@ export default function Camp({
   if (
     page &&
     track &&
-    page.work.q.kind === "train" &&
+    (page.work.q.kind === "train" || page.work.q.kind === "factory") &&
     page.list[page.index].phase !== "test"
-  )
+  ) {
+    const Lesson = page.work.q.kind === "train" ? TrainRide : Factory;
     return (
-      <TrainRide
+      <Lesson
         key={page.seed + ":" + page.index}
         run={page}
         track={track}
@@ -213,6 +212,7 @@ export default function Camp({
         next={next}
       />
     );
+  }
   const bg = page ? channelOf(page.work.q.kind) : undefined;
   const scene = bg
     ? {

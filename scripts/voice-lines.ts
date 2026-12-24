@@ -512,4 +512,58 @@ group("guide", {
   railCountMore: "数得好，点下一节车厢，把它也加进来。",
   railTensFirst: "先看发光的车厢，十个十个地数一数。",
 });
+group("guide", {
+  brickStart: "小宝，点三十六，看看它里面藏着什么。",
+  brickSix: "三十六，有三根十，还有六小块，谁的个位是四呢？",
+  brickNext: "六十先放在这里，再点四十七试试。",
+  brickSeven: "四十七的个位是七，再来几块，正好拼成十呢？",
+  brickTry: "这次你来，先点一个两位数吧。",
+  brickPick: "看看个位，先找能凑成十的两个数。",
+  brickGap: "一根代表十，看看中间的小方块，还差几块能凑成十呢？",
+  brickMore: "这组拼好啦，把剩下的两个数也拼一拼。",
+  brickJoin: "正好十块，点一下，把它们拼成一根吧！",
+  brickSixJoin: "六加四，正好是十，点一下，把十块拼成一根！",
+  brickSevenJoin: "七加三又凑成了十，把它们也拼成一根吧！",
+  brickSixCount: "原来有五根，又拼出一根，点数一数，听听一共有多少。",
+  brickTenCount: "九根添上新的一根，变成十根，一起来数数吧！",
+  brickCount: "金色的是新拼的一根，点数一数，十个十个地数吧。",
+  brickPair: "别忘了新拼的一根，这一组是多少呢？",
+  brickWrite: "把刚才数到的数，填进问号里吧。",
+});
+group("guide", {
+  brickPlate: "十个十就是一百，填好数字，再按对勾。",
+  brickPack: "两组都拼好啦，点合起来，看看能不能拼出一整板。",
+  brickPackSmall: "两组都拼好啦，点合起来，把长条放到一起吧。",
+  brickBoard: "十根拼成一百，旁边还有几根十，一共是多少呢？",
+  brickHundred: "十根正好拼成一整板，一整板是多少呢？",
+  brickFinal: "一根是十，这些长条合起来是多少呢？",
+  brickAdd: "一整板是一百，六根是六十，一百加六十，是多少呢？",
+  brickTotal: "把两组的数加起来，算一算，一共是多少呢？",
+  brickHundredMore: "记得把这一整板的一百也加进去哦。",
+  brickOnes: "每根都有十块，十个十个地数一数。",
+  brickRetry: "看看长条和算式，再算一遍吧。",
+  brickShort: "还有空格，换一个个位更大的数试试。",
+  brickOver: "小方块装不下啦，找一个个位更小的数吧。",
+  brickWin: "先看个位，凑十拼成一根，再算整十，点出货吧！",
+  brickShow: "再看一遍，你是怎么把个位拼成十的。",
+  brickNote: "看，隔着别的数，也能把它们加在一起。",
+});
+group("dad", {
+  brickDadPick: "只看每个数最右边的数字，哪两个加起来是十呢？",
+  brickDadGap: "中间还空着几格，就去找个位是几的数。",
+  brickDadJoin: "十个小方块可以换一根，点中间的按钮，把它们拼起来。",
+  brickDadCount: "先数蓝绿色的长条，再加上金色的一根，一根要算十哦。",
+  brickDadAdd: "先看有没有一整板，一板是一百，一根是十。",
+  brickDadHelp: "跟爸爸一起数一遍，再自己填一填。",
+});
+// A single pack keeps the counting beats together even on a slow connection.
+group(
+  "guide",
+  Object.fromEntries(
+    Array.from({ length: 16 }, (_, i) => {
+      const value = (i + 1) * 10;
+      return ["brickN" + value, chinese(value) + "。"];
+    }),
+  ),
+);
 console.log(JSON.stringify(packs));

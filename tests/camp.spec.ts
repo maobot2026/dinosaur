@@ -102,16 +102,19 @@ test("six toys let children try the method, undo and resume without touching adv
           await p.locator(".cc-dock button").tap();
           await expect(p.locator(".cc-dock")).toHaveClass(/lifted/);
         }
+        if (t === "factory") await tap(p, "合起来");
         if (q.place === undefined) await typeAnswer(p, answer(q));
       }
       await expect(p.locator(".cc-result,.rt-finish")).toBeVisible();
       await tap(
         p,
-        t === "train"
-          ? "发车到终点"
-          : i === r.list.length - 1
-            ? "完成挑战"
-            : "下一题",
+        t === "factory"
+          ? "出货到终点"
+          : t === "train"
+            ? "发车到终点"
+            : i === r.list.length - 1
+              ? "完成挑战"
+              : "下一题",
       );
     }
     await p
@@ -306,5 +309,112 @@ test("a separate train preview leaves existing family progress untouched, includ
   await tap(p, "决赛训练营");
   await enter(p, "train");
   await expect(p.locator(".rt")).toHaveAttribute("data-phase", "solo");
+  expect(await saveOf(p)).toEqual(before);
+});
+
+test("factory keeps the original cubes, counts the carried ten, packs a hundred, and replays without recording the demo", async ({
+  page: p,
+}) => {
+  test.setTimeout(75000);
+  const c = emptyCamp();
+  c.runs.factory = startRun(c, route("factory", c), 122);
+  await loadCamp(p, c);
+  await enter(p, "factory");
+  const scene = p.locator(".bf");
+  const tile = (i: number) => scene.locator('[data-piece="' + i + '"]');
+  const step = (name: string) =>
+    expect(scene).toHaveAttribute("data-step", name);
+  const cubes = scene.locator(".bf-piece.gold");
+  const rods = scene.locator(".bf-piece.teal");
+  const sockets = () =>
+    scene
+      .locator(".bf-slot")
+      .evaluateAll((nodes) =>
+        nodes.map((s) => [
+          getComputedStyle(s).background,
+          getComputedStyle(s, "::after").border,
+        ]),
+      );
+  const empty = await sockets();
+  expect(empty).toHaveLength(10);
+  await tile(0).tap();
+  await expect(rods).toHaveCount(3);
+  await expect(cubes).toHaveCount(6);
+  await tile(1).tap();
+  await expect(scene.locator(".rt-coach")).toContainText("多了 3");
+  await expect(tile(0)).toHaveAttribute("aria-pressed", "true");
+  await tile(2).tap();
+  await step("join");
+  await expect(cubes).toHaveCount(10);
+  const first = await cubes.first().elementHandle();
+  await expect(scene.locator(".rt-keys")).toHaveCount(0);
+  await tap(p, "拼成一根");
+  await step("count");
+  expect(await sockets()).toEqual(empty);
+  await expect(rods).toHaveCount(5);
+  expect(
+    await first!.evaluate(
+      (el) => el.isConnected && !el.classList.contains("loose"),
+    ),
+  ).toBe(true);
+  await tap(p, "退一步");
+  await expect(scene.locator(".bf-piece.loose")).toHaveCount(10);
+  await tap(p, "拼成一根");
+  await p.reload();
+  await tap(p, "决赛训练营");
+  await enter(p, "factory");
+  await step("count");
+  await tap(p, "数一数");
+  await expect(scene.locator(".bf-display b")).toHaveText("10");
+  await tap(p, "设置");
+  await p.waitForTimeout(950);
+  await expect(scene.locator(".bf-display b")).toHaveText("10");
+  await tap(p, "关闭");
+  await expect(scene.locator(".rt-keys")).toBeVisible({ timeout: 8000 });
+  await typeAnswer(p, 50);
+  await expect(scene.locator(".rt-coach")).toContainText("金色");
+  await typeAnswer(p, 60);
+  await expect(scene.locator(".bf-stamp")).toHaveText("60");
+  await tile(3).tap();
+  await tile(1).tap();
+  await tap(p, "拼成一根");
+  await tap(p, "数一数");
+  await expect(scene.locator(".rt-keys")).toBeVisible({ timeout: 11000 });
+  await typeAnswer(p, 100);
+  await step("pack");
+  await tap(p, "合起来");
+  await step("total");
+  await expect(scene.locator(".bf-wrap.plate")).toHaveCount(1);
+  await expect(scene.locator(".bf-piece i")).toHaveCount(160);
+  await typeAnswer(p, 160);
+  await step("done");
+  await tap(p, "再看一遍");
+  await step("pick");
+  await tap(p, "结束回放");
+  await step("done");
+  await tap(p, "出货");
+  await expect(scene).toHaveAttribute("data-phase", "guide");
+  expect((await saveOf(p)).camp!.history).toHaveLength(0);
+});
+
+test("factory preview is isolated and starts fresh on narrow touch screens", async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 375, height: 667 });
+  const c = emptyCamp();
+  c.runs.factory = startRun(c, [route("factory", c)[2]], 76);
+  await loadCamp(p, c);
+  const before = await saveOf(p);
+  await p.goto("./?factory=try");
+  await p.locator('[data-piece="1"]').tap();
+  await tap(p, "爸爸提示");
+  expect(await saveOf(p)).toEqual(before);
+  await p.reload();
+  await expect(p.locator(".bf")).toHaveAttribute("data-step", "pick");
+  await tap(p, "回训练营");
+  await tap(p, "退出试玩");
+  await tap(p, "决赛训练营");
+  await enter(p, "factory");
+  await expect(p.locator(".bf")).toHaveAttribute("data-phase", "solo");
   expect(await saveOf(p)).toEqual(before);
 });

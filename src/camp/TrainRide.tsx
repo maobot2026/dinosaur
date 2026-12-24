@@ -6,17 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import {
-  ArrowRight,
-  Check,
-  ChevronLeft,
-  Delete,
-  Lightbulb,
-  RotateCcw,
-  Settings,
-  Undo2,
-  Volume2,
-} from "lucide-react";
+import { ArrowRight, Check, Delete, RotateCcw } from "lucide-react";
 import { read, silence, sound, toySound } from "../sound";
 import { art } from "../catalog";
 import type { ChallengeProps } from "./Challenge";
@@ -35,74 +25,12 @@ import {
 import { TrainScene, Tickets } from "./TrainScene";
 import "./train.css";
 
-// This clock stops with settings, a hidden tab or an unmounted ride. Callback
-// changes (for example a saved preference) don't restart the transition.
-function useRideClock(
-  name: string,
-  ms: number,
-  paused: boolean,
-  callback: () => void,
-) {
-  const fn = useRef(callback);
-  useLayoutEffect(() => {
-    fn.current = callback;
-  });
-  const remaining = useRef(ms);
-  useEffect(() => {
-    remaining.current = ms;
-  }, [name, ms]);
-  useEffect(() => {
-    if (paused || !ms) return;
-    const start = performance.now(),
-      timer = window.setTimeout(() => fn.current(), remaining.current);
-    return () => {
-      window.clearTimeout(timer);
-      remaining.current = Math.max(
-        0,
-        remaining.current - (performance.now() - start),
-      );
-    };
-  }, [name, ms, paused]);
-}
-// Move the same row into its smaller position when the keypad slides in.
-function useDeckMotion(layout: string) {
-  const ref = useRef<HTMLElement>(null);
-  const sizes = useRef(
-    new Map<Element, { x: number; y: number; width: number; height: number }>(),
-  );
-  useLayoutEffect(() => {
-    const nodes =
-      ref.current!.querySelectorAll<HTMLElement>(".rt-sum,.rt-math");
-    for (const node of nodes) {
-      const before = sizes.current.get(node);
-      const now = {
-        x: node.offsetLeft + node.offsetWidth / 2,
-        y: node.offsetTop + node.offsetHeight / 2,
-        width: node.offsetWidth,
-        height: node.offsetHeight,
-      };
-      sizes.current.set(node, now);
-      if (!before || matchMedia("(prefers-reduced-motion: reduce)").matches)
-        continue;
-      const scale = node.classList.contains("rt-sum")
-        ? before.width / now.width
-        : 1;
-      node.animate(
-        [
-          {
-            transform: `translate(${before.x - now.x}px,${before.y - now.y}px) scale(${scale})`,
-          },
-          { transform: "none" },
-        ],
-        { duration: 450, easing: "cubic-bezier(.2,.76,.22,1)" },
-      );
-    }
-    const reset = () => sizes.current.clear();
-    window.addEventListener("resize", reset);
-    return () => window.removeEventListener("resize", reset);
-  }, [layout]);
-  return ref;
-}
+import {
+  useStepClock,
+  useDeckMotion,
+  LessonHeader,
+  AnswerKeys,
+} from "./LessonControls";
 type Feedback = Direction & { wrong?: number };
 export function TrainRide({
   run,
@@ -267,28 +195,28 @@ export function TrainRide({
     const id = window.setTimeout(narrate, ms);
     return () => window.clearTimeout(id);
   }, [key, frame, paused, coupling, tip, leaving, voice]);
-  useRideClock(
+  useStepClock(
     "hint" + key,
     step === "fill" && b.guided ? 4300 : 0,
     paused || replay,
     () => point(true),
   );
-  useRideClock(
+  useStepClock(
     "wrong" + key + ":" + w.errors,
     tip?.wrong !== undefined ? (tip.voice === "railLater" ? 4600 : 3300) : 0,
     paused,
     () => tell(undefined),
   );
-  useRideClock("movie" + frame, replay ? movie[frame].ms : 0, paused, () =>
+  useStepClock("movie" + frame, replay ? movie[frame].ms : 0, paused, () =>
     watch(frame + 1 === movie.length ? -1 : frame + 1),
   );
-  useRideClock(
+  useStepClock(
     "couple" + key,
     coupling ? (reduced ? 120 : 590) : 0,
     paused,
     () => roll(false),
   );
-  useRideClock(
+  useStepClock(
     "join" + key,
     !replay && loading ? (step === "join" ? 2350 : 1100) : 0,
     paused,
@@ -298,14 +226,14 @@ export function TrainRide({
       commit(storeLoad(w));
     },
   );
-  useRideClock("count" + key, !replay && b.running ? 1200 : 0, paused, () =>
+  useStepClock("count" + key, !replay && b.running ? 1200 : 0, paused, () =>
     addRemainder(),
   );
-  useRideClock("undo", returning ? 490 : 0, paused, () => {
+  useStepClock("undo", returning ? 490 : 0, paused, () => {
     reverse(false);
     commit(undoTrain(w));
   });
-  useRideClock("leave", leaving ? (reduced ? 240 : 1520) : 0, paused, () =>
+  useStepClock("leave", leaving ? (reduced ? 240 : 1520) : 0, paused, () =>
     next(data),
   );
   function save(work: Work) {
@@ -475,19 +403,10 @@ export function TrainRide({
         className="rt-hills"
         style={{ backgroundImage: `url(${art("scene0")})` }}
       >
-        <header className="rt-header">
-          <button
-            aria-label="回训练营"
-            onClick={() => {
-              if (!saved.done) save(saved);
-              back();
-            }}
-          >
-            <ChevronLeft />
-          </button>
-          <div className="rt-heading">
-            <b>数字小火车</b>
-            <small>
+        <LessonHeader
+          title="数字小火车"
+          subtitle={
+            <>
               {trial ? "试玩 · " : ""}
               {tasks === 5
                 ? stationNames[index - 1]
@@ -495,55 +414,25 @@ export function TrainRide({
                   ? "长串挑战"
                   : "凑整练习"}{" "}
               {index}/{tasks}
-            </small>
-          </div>
-          <div className="rt-actions">
-            {replay ? (
-              <button onClick={() => watch(-1)}>结束回放</button>
-            ) : (
-              !w.done && (
-                <>
-                  <button
-                    aria-label="退一步"
-                    disabled={!canUndo || frozen}
-                    onClick={undo}
-                  >
-                    <Undo2 />
-                  </button>
-                  <button
-                    className="rt-help"
-                    aria-label="爸爸提示"
-                    onClick={hint}
-                    disabled={frozen}
-                  >
-                    <Lightbulb />
-                    提示
-                  </button>
-                </>
-              )
-            )}
-            <button aria-label="设置" onClick={settings}>
-              <Settings />
-            </button>
-          </div>
-        </header>
-        <div className="rt-coach">
-          <img src={art("dino0")} alt="" />
-          <div className="rt-bubble" role="status">
-            <span key={cue.words}>
-              {leaving ? "出发啦！" : replay ? replayWords(w, b) : cue.words}
-            </span>
-            {voice && (
-              <button
-                aria-label="重听训练题"
-                disabled={leaving}
-                onClick={narrate}
-              >
-                <Volume2 />
-              </button>
-            )}
-          </div>
-        </div>
+            </>
+          }
+          back={() => {
+            if (!saved.done) save(saved);
+            back();
+          }}
+          replay={replay}
+          stopReplay={() => watch(-1)}
+          done={w.done}
+          canUndo={canUndo}
+          frozen={frozen}
+          undo={undo}
+          hint={hint}
+          settings={settings}
+          words={leaving ? "出发啦！" : replay ? replayWords(w, b) : cue.words}
+          voice={voice}
+          quiet={leaving}
+          narrate={narrate}
+        />
         <TrainScene
           returning={returning}
           w={w}
@@ -590,20 +479,7 @@ export function TrainRide({
             </>
           )}
         </div>
-        {pad && !replay && (
-          <div className="rt-keys">
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => (
-              <button
-                data-key={n}
-                key={n}
-                disabled={frozen}
-                onClick={() => input(String(n))}
-              >
-                {n}
-              </button>
-            ))}
-          </div>
-        )}
+        {pad && !replay && <AnswerKeys frozen={frozen} input={input} />}
         {w.done && (
           <div className="rt-finish">
             <button

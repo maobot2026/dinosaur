@@ -317,7 +317,7 @@ export function Challenge({
         tell(bad[1]);
         return;
       }
-      tell(k === "ship" ? "cBox" : k === "factory" ? "cRod" : "cPair");
+      tell(k === "ship" ? "cBox" : "cPair");
     }
     update({ selected: sel, digits: "" });
   }
@@ -381,15 +381,10 @@ export function Challenge({
     if (exam) return finish(w.digits, n === answer(q));
     if (pair) {
       if (n !== pairResult(q, pair)) {
-        const ten = k === "factory" && pairResult(q, pair) - n === 10;
         return wrong(
-          ten
-            ? "别忘了新拼的那一根"
-            : k === "ship"
-              ? "两张卸货单用加法"
-              : "这一步再算一次",
+          k === "ship" ? "两张卸货单用加法" : "这一步再算一次",
           "中间结果",
-          ten ? "cTen" : k === "ship" ? "cShip" : "cWrong",
+          k === "ship" ? "cShip" : "cWrong",
         );
       }
       const pairs = [...w.pairs, pair];
@@ -403,8 +398,7 @@ export function Challenge({
         : k === "ship"
           ? "cLift"
           : "cLeft";
-      if (k === "factory" && n === 100) tell("cCarry", after);
-      else tell(after);
+      tell(after);
       return;
     }
     if (n === answer(q)) return finish(w.digits);
@@ -531,7 +525,7 @@ export function Challenge({
       <div className="cc-arena">
         {demo ? (
           <>
-            {id !== "train" && <Demo id={id} w={w} />}
+            {id !== "train" && id !== "factory" && <Demo id={id} w={w} />}
             <div className="cc-row">
               <button
                 disabled={!w.slide}

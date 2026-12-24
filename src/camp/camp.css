@@ -521,73 +521,6 @@
   font-size: 1.3em;
   letter-spacing: 0.06em;
 }
-.cc-parts,
-.cc-blocks {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.6em;
-  flex-wrap: wrap;
-}
-.cc-parts {
-  gap: 1.2em;
-  max-width: 100%;
-}
-.cc-parts strong {
-  font-size: 1.35em;
-  display: grid;
-  color: #0b5c62;
-}
-.cc-blocks {
-  --u: clamp(4px, min(0.9cqw, 1.08dvh), 12px);
-  position: relative;
-  gap: var(--u);
-  background: #14647d;
-  border: 0.16em solid #187887;
-  box-shadow:
-    inset 0 0.15em 0.4em #0642597d,
-    0 0.16em #004056;
-  border-radius: 0.68em;
-  padding: 0.5em 0.52em 1.6em;
-}
-.cc-blocks span {
-  display: flex;
-  gap: calc(0.28 * var(--u));
-}
-.cc-blocks i {
-  display: block;
-  background: #ffd454;
-  border-radius: 1px;
-  width: var(--u);
-  height: var(--u);
-  box-shadow: inset 0 -1px #96571290;
-  animation: cc-rise 0.32s both;
-}
-.cc-blocks span.cc-ones {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-}
-.cc-blocks .cc-rods i,
-.cc-blocks .cc-plate i {
-  height: calc(10 * var(--u));
-  background: repeating-linear-gradient(
-    0deg,
-    #2fab98 0 1px,
-    #83f7b8 1px var(--u)
-  );
-}
-.cc-blocks .cc-plate i {
-  width: calc(10 * var(--u));
-  background:
-    repeating-linear-gradient(90deg, #f5b5f890 0 1px, transparent 1px var(--u)),
-    repeating-linear-gradient(0deg, #f5b5f8 0 1px, #ab61d7 1px var(--u));
-}
-.cc-blocks b {
-  position: absolute;
-  bottom: 0;
-  color: #fff;
-  font-size: 1.08em;
-}
 .cc-bus {
   position: relative;
   width: min(92%, 24em);
@@ -1076,12 +1009,6 @@
   .cc-row strong {
     font-size: 1.17em;
   }
-  .cc-parts {
-    gap: 0.65em;
-  }
-  .cc-parts strong {
-    font-size: 1em;
-  }
   .cc-pieces {
     font-size: 1.42em;
     gap: 0.63em 0.4em;
@@ -1329,27 +1256,6 @@
     transform: translate(178%, -1.65em);
   }
 }
-.cc-combine {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-.cc-combine i {
-  width: clamp(6px, 1.1cqw, 11px);
-  aspect-ratio: 1;
-  background: #18a688;
-  animation: cc-assemble 0.64s calc(var(--order) * 0.06s) both;
-}
-@keyframes cc-assemble {
-  from {
-    background: #ffc430;
-    transform: translate(calc(var(--source) * 3.8em), 1.6em) rotate(65deg);
-  }
-}
-.cc-parts .cc-go {
-  margin-top: 0.44em;
-  font-size: 0.92em;
-}
 .cc-cars button {
   display: grid;
   place-items: center;
@@ -1383,9 +1289,6 @@
 @media (max-height: 540px) and (orientation: landscape) {
   .cc-dock {
     font-size: 0.66em;
-  }
-  .cc-factory .cc-visual {
-    max-height: none;
   }
   .cc-boat span {
     height: 1.8em;
