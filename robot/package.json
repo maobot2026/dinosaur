@@ -1,0 +1,20 @@
+{
+  "name": "xiaobao-robot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build --base ./ --outDir ../dist/robot --emptyOutDir",
+    "test": "node --import tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.180.0",
+    "tsx": "4.23.0",
+    "typescript": "5.9.3",
+    "vite": "7.3.2"
+  }
+}
